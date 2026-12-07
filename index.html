@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-07d: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-07e: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -694,11 +694,12 @@ function renderNear(msg){const el=$('nearPad'),bt=t=>`<button class="b" id="near
  const L=nearList(GPS.la,GPS.lo);
  el.innerHTML=(L.length?L.map(([d,k,a,pub],i)=>{const x=GPS.la-a[0],y=(GPS.lo-a[1])*Math.cos(a[0]*Math.PI/180),c=CARD[Math.round(((Math.atan2(y,x)*180/Math.PI+360)%360)/45)%8];
   return `<button class="b${i?'':' on'}" data-near="${esc(aptLbl(k))}">${esc(aptLbl(k))}<small>${d<0.5?'on the field':(d<10?d.toFixed(1):Math.round(d))+' nm '+c} · ${esc(a[2])}${pub?'':' · private'}</small></button>`}).join(''):'<span class="sub" style="align-self:center">No airport within 60 nm.</span>')+bt('Refresh')}
-function locate(){if(!navigator.geolocation){renderNear('Location isn\'t available here.');return}
- renderNear('Finding you…');
- try{navigator.geolocation.getCurrentPosition(p=>{GPS={la:p.coords.latitude,lo:p.coords.longitude};renderNear()},
-  e=>renderNear(e.code===1?(inFrame?'Location is blocked inside Claude. Open the home-screen app.':'Location is off for this page. Allow it in Settings.'):'No GPS fix yet. Tap to try again.'),
-  {enableHighAccuracy:true,timeout:15000,maximumAge:60000})}catch(e){renderNear('Location isn\'t available here.')}}
+function locate(){const off=inFrame?'Location is blocked inside Claude. Open the IFR Pad home-screen app or porsche1662.github.io/ifr-clearance-pad.':'Location is off. iPhone: Settings › Privacy & Security › Location Services › Safari Websites › While Using.';
+ if(!navigator.geolocation){renderNear(off);return}
+ renderNear('Finding you…');let ans=false;const t=setTimeout(()=>{if(!ans)renderNear(inFrame?off:'No answer from location yet. Allow it if asked, or check Settings › Privacy & Security › Location Services.')},20000);
+ try{navigator.geolocation.getCurrentPosition(p=>{ans=true;clearTimeout(t);GPS={la:p.coords.latitude,lo:p.coords.longitude};renderNear()},
+  e=>{ans=true;clearTimeout(t);renderNear(e.code===1?off:'No GPS fix yet. Tap to try again.')},
+  {enableHighAccuracy:true,timeout:15000,maximumAge:60000})}catch(e){clearTimeout(t);renderNear(off)}}
 document.addEventListener('click',e=>{if(e.target.closest('#near')){locate();return}const b=e.target.closest('[data-near]');if(b){$('from').value=b.dataset.near;$('go').click();window.scrollTo({top:0,behavior:'smooth'})}});
 renderNear();
 // in the home-screen app, look up the nearest airport on open once location has been allowed
@@ -728,6 +729,25 @@ async function cget(u){let c=null;try{c=await caches.open('ifrpad-'+DV);(await c
 </script>
 <script>
 // Offline: after the first visit the service worker keeps the page and the FAA data on this device.
-if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Updates: check every time the app comes to the front; a new version loads by itself if it arrives
+// right after opening, otherwise a banner offers it (never reloads mid-clearance).
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  const hadSW = !!navigator.serviceWorker.controller;
+  let openedAt = Date.now(), done = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW || done) return; done = true;
+    if (Date.now() - openedAt < 15000) { location.reload(); return; }
+    const b = document.createElement('button');
+    b.textContent = 'Update ready: tap to load it';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:99;font:600 17px Barlow,system-ui,sans-serif;padding:10px 16px;border-radius:10px;border:0;background:#0b7a3e;color:#fff;box-shadow:0 4px 14px rgb(0 0 0/.3)';
+    b.onclick = () => location.reload();
+    document.body.appendChild(b);
+  });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { openedAt = Date.now(); check(); } });
+    check();
+  }).catch(() => {});
+}
 </script>
 </body></html>

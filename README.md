@@ -9,4 +9,4 @@ offers the ones that fit the route from FAA data; then read back the green card.
 - Private airfields for the From/To boxes: OurAirports (public domain).
 - **Not for navigation.** ATC's words win: read back what you heard.
 
-Build 2026-12-07d. Saved clearances stay on the device (browser storage); nothing is sent anywhere.
+Build 2026-12-07e. Saved clearances stay on the device (browser storage); nothing is sent anywhere.

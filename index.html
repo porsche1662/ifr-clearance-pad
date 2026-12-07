@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-07b: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-07c: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -138,6 +138,7 @@ input,textarea{font:16px Barlow,sans-serif;width:100%;padding:10px;border-radius
 
 <section><h2><b>✈</b>Trip <span>any two US airports</span></h2>
 <div class="row"><input id="from" placeholder="From, e.g. KPCW" autocapitalize="characters" maxlength="4"><input id="to" placeholder="To, e.g. KBCT" autocapitalize="characters" maxlength="4"><button class="b" id="go">Load</button></div>
+<div class="pad" id="nearPad" style="margin-top:8px"></div>
 <div hidden>
 <div class="row"><input id="tail" placeholder="Tail number, e.g. N224LW" autocapitalize="characters" maxlength="7" style="max-width:220px"></div>
 <textarea id="filed" rows="2" style="margin-top:8px" placeholder="Optional: paste your filed route (ForeFlight / Garmin text is fine). Matching buttons get a green ring."></textarea>
@@ -677,12 +678,31 @@ $('find').addEventListener('input',()=>{const v=$('find').value.trim().toUpperCa
  Object.keys(N.S).filter(a=>a.startsWith(v)&&N.S[a].a.includes(lid(trip.to))).forEach(a=>hits.push(tagBtn('star',a,'STAR','st')));
  const ps=[];N.P.forEach((p,i)=>{if(p[0].startsWith(v))ps.push([i,pos?nm(p[1],p[2],pos.la,pos.lo):0])});ps.sort((a,b)=>a[1]-b[1]);
  const seen=new Set();for(const [i,d] of ps){if(seen.has(N.P[i][0]))continue;seen.add(N.P[i][0]);hits.push(fixBtn(i,Math.round(d)+' nm'));if(seen.size>=8)break}
- if(v.length>=2&&pos)Object.keys(N.A).filter(k=>aptLbl(k).startsWith(v)||k.startsWith(v)).map(k=>[k,nm(N.A[k][0],N.A[k][1],pos.la,pos.lo)]).sort((a,b)=>a[1]-b[1]).slice(0,3)
+ if(v.length>=2&&pos)Object.keys(N.A).filter(k=>aptLbl(k).startsWith(v)||k.startsWith(v)).map(k=>[k,nm(N.A[k][0],N.A[k][1],pos.la,pos.lo)]).sort((a,b)=>a[1]-b[1]).filter(function(x){const l=aptLbl(x[0]);return !this.has(l)&&this.add(l)},new Set()).slice(0,3)
   .forEach(([k,d])=>hits.push(`<button class="b" data-a="apt" data-v="${esc(aptLbl(k))}">${esc(aptLbl(k))}<small>${Math.round(d)} nm · airport</small></button>`));
  if(rdx(v))hits.push(`<span class="sub">Radial/distance fix: press Add</span>`);
  $('sugg').innerHTML=hits.join('')||'<span class="sub">No match.</span>'});
 document.addEventListener('click',e=>{if(e.target.closest('#sugg [data-a]')){$('find').value='';$('sugg').innerHTML=''}});
 $('tail').value=TAIL;$('tail').addEventListener('input',()=>{TAIL=$('tail').value.trim().toUpperCase();ls.set('ifrpad-tail',TAIL);render()});
+// nearest airports to where you are: tap one to make it From
+let GPS=null;const inFrame=(()=>{try{return window.top!==window.self}catch(e){return true}})();
+function nearList(la,lo){const out=[],add=(S,pub)=>{if(!S)return;for(const k in S){const a=S[k],d=nm(a[0],a[1],la,lo);if(d<60)out.push([d,k,a,pub])}};add(N&&N.A,1);add(PRIV,0);const seen=new Set();return out.sort((a,b)=>a[0]-b[0]).filter(x=>{const l=aptLbl(x[1]);return !seen.has(l)&&seen.add(l)}).slice(0,3)}
+function renderNear(msg){const el=$('nearPad'),bt=t=>`<button class="b" id="near">${t}</button>`;
+ if(msg!==undefined){el.innerHTML=bt('Nearest airport')+(msg?`<span class="sub" style="align-self:center">${esc(msg)}</span>`:'');return}
+ if(!GPS){el.innerHTML=bt('Nearest airport');return}
+ if(!N){el.innerHTML='<span class="sub">Loading airports…</span>';return}
+ const L=nearList(GPS.la,GPS.lo);
+ el.innerHTML=(L.length?L.map(([d,k,a,pub],i)=>{const x=GPS.la-a[0],y=(GPS.lo-a[1])*Math.cos(a[0]*Math.PI/180),c=CARD[Math.round(((Math.atan2(y,x)*180/Math.PI+360)%360)/45)%8];
+  return `<button class="b${i?'':' on'}" data-near="${esc(aptLbl(k))}">${esc(aptLbl(k))}<small>${d<0.5?'on the field':(d<10?d.toFixed(1):Math.round(d))+' nm '+c} · ${esc(a[2])}${pub?'':' · private'}</small></button>`}).join(''):'<span class="sub" style="align-self:center">No airport within 60 nm.</span>')+bt('Refresh')}
+function locate(){if(!navigator.geolocation){renderNear('Location isn\'t available here.');return}
+ renderNear('Finding you…');
+ try{navigator.geolocation.getCurrentPosition(p=>{GPS={la:p.coords.latitude,lo:p.coords.longitude};renderNear()},
+  e=>renderNear(e.code===1?(inFrame?'Location is blocked inside Claude. Open the home-screen app.':'Location is off for this page. Allow it in Settings.'):'No GPS fix yet. Tap to try again.'),
+  {enableHighAccuracy:true,timeout:15000,maximumAge:60000})}catch(e){renderNear('Location isn\'t available here.')}}
+document.addEventListener('click',e=>{if(e.target.closest('#near')){locate();return}const b=e.target.closest('[data-near]');if(b){$('from').value=b.dataset.near;$('go').click();window.scrollTo({top:0,behavior:'smooth'})}});
+renderNear();
+// in the home-screen app, look up the nearest airport on open once location has been allowed
+if(!inFrame&&navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate()}).catch(()=>{});
 {const c=ls.get('ifrpad-cur',null);if(c&&c.v===SAVEV&&c.st){Object.assign(st,c.st);cur=c.cur||'';rbAuto=true}}
 $('from').value=trip.from;$('to').value=trip.to;render();
 const DV='2612-cifp';
@@ -701,6 +721,7 @@ async function cget(u){let c=null;try{c=await caches.open('ifrpad-'+DV);(await c
   try{const r3=await cget('rank.json');RK=(await r3.json()).T;render()}catch(e){}
   try{FQ=await (await cget('freq.json')).json();render()}catch(e){}
   try{PRIV=await (await cget('priv.json')).json();tripNote();render()}catch(e){}
+  if(GPS)renderNear();
  }catch(err){$('tripNote').textContent='Could not load the FAA data file. Route buttons are off; the rest of the pad works.'}
 })();
 }

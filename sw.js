@@ -1,5 +1,5 @@
 // IFR Clearance Pad offline cache. Bump VERSION in build_pad.py to push an update.
-const CACHE = 'ifr-pad-sw-2026-12-07b';
+const CACHE = 'ifr-pad-sw-2026-12-07c';
 const CORE = ['./', './manifest.webmanifest', './icon-180.png', './icon-512.png', './nav.json', './rank.json', './freq.json', './priv.json'];
 // Safari won't open a page the worker hands back if it came through a redirect, so store a clean copy
 const clean = async r => r.redirected ? new Response(await r.blob(), {status: r.status, statusText: r.statusText, headers: r.headers}) : r;

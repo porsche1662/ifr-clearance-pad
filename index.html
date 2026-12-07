@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-07c: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-07d: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -198,7 +198,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}td{paddi
 <p class="note">JESTR is turboprop-only and STOOP is jet-only. KPCW has special takeoff minimums / departure procedures: brief them.</p>
 </details>
 <div class="kp" id="kp" aria-label="Letter keypad"></div>
-<p class="foot" id="foot">Airways, fixes, MEAs, STARs and SIDs from the FAA NASR 28-day data, cycle 26 Nov 2026 (next cycle 24 Dec 2026). Private airfields from OurAirports. Not for navigation. ATC's words win — read back what you heard.</p>
+<p class="foot" id="foot">Airways, fixes, MEAs, STARs and SIDs from the FAA NASR 28-day data, cycle 24 Dec 2026 (next cycle 21 Jan 2027). Private airfields from OurAirports. Not for navigation. ATC's words win — read back what you heard.</p>
 </div>
 
 <script>
@@ -210,7 +210,7 @@ let TAIL=ls.get('ifrpad-tail','N224LW'),kpHide=false,BP=null,ALLDONE=false,rbAut
 let trip=ls.get('ifrpad-trip2',{from:'KPCW',to:'KBCT',filed:'KPCW APE J83 SPAYD Q149 BURGG IRQ WIGVO Q77 WAKKO RACNO TTYLR5 KBCT'.split(' ')});let alt=ls.get('ifrpad-alt','L');
 const altOk=a=>true;const lowAw=a=>/^[VT]/.test(a);
 const st={C:'',R:[],A:'',X:'',F:'',T:'',V:[],vt:''};const hist=[];
-const TICK=new Set(),SAVEV='nav-2612-cifp';let FQ=null;
+const TICK=new Set(),SAVEV='nav-2613-cifp';let FQ=null;
 const push=()=>{hist.push(JSON.stringify(st));TICK.clear()};
 const A=['2000','3000','4000','5000','6000'];
 const X=['5000','6000','7000','8000','9000','10000','11000','12000'];
@@ -545,10 +545,10 @@ function vcTick(){const el=$('vc');if(!st.vt||!/^\d{4}$/.test(st.vt)){el.textCon
  const n=new Date(),now=n.getUTCHours()*60+n.getUTCMinutes()+n.getUTCSeconds()/60,t=+st.vt.slice(0,2)*60+ +st.vt.slice(2);let dd=t-now;if(dd<-720)dd+=1440;if(dd>720)dd-=1440;
  if(dd<=0){el.textContent=`Void time ${st.vt}Z has passed: clearance void`;el.className='red'}else{const m=Math.ceil(dd);el.textContent=`Void ${st.vt}Z · ${m} min left`;el.className=m<=5?'amb':''}}
 setInterval(vcTick,15000);
-// FAA data cycle: 26 Nov 2026, good until 24 Dec 2026
-{const EXP=Date.UTC(2026,11,24),left=Math.ceil((EXP-Date.now())/864e5);
- if(left<=0){$('exp').hidden=false;$('exp').textContent='FAA waypoint data expired 24 Dec 2026. Fixes and airways may be out of date: ask Claude to refresh it.'}
- else if(left<=3){$('exp').hidden=false;$('exp').textContent=`FAA waypoint data expires in ${left} day${left>1?'s':''} (24 Dec 2026).`}}
+// FAA data cycle: 24 Dec 2026, good until 21 Jan 2027
+{const EXP=Date.UTC(2027,0,21),left=Math.ceil((EXP-Date.now())/864e5);
+ if(left<=0){$('exp').hidden=false;$('exp').textContent='FAA waypoint data expired 21 Jan 2027. Fixes and airways may be out of date: ask Claude to refresh it.'}
+ else if(left<=3){$('exp').hidden=false;$('exp').textContent=`FAA waypoint data expires in ${left} day${left>1?'s':''} (21 Jan 2027).`}}
 // other clearance limit: a fix or airport
 $('clim').addEventListener('input',()=>{const v=$('clim').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(!N||v.length<2){$('climS').innerHTML='';return}
  const f=apt(trip.from)||[0,0],hits=[],seen=new Set();
@@ -705,7 +705,7 @@ renderNear();
 if(!inFrame&&navigator.permissions&&navigator.permissions.query)navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')locate()}).catch(()=>{});
 {const c=ls.get('ifrpad-cur',null);if(c&&c.v===SAVEV&&c.st){Object.assign(st,c.st);cur=c.cur||'';rbAuto=true}}
 $('from').value=trip.from;$('to').value=trip.to;render();
-const DV='2612-cifp';
+const DV='2613-cifp';
 async function cget(u){let c=null;try{c=await caches.open('ifrpad-'+DV);(await caches.keys()).filter(k=>k.startsWith('ifrpad-')&&k!=='ifrpad-'+DV).forEach(k=>caches.delete(k))}catch(e){c=null}
  if(c){try{const h=await c.match(u);if(h)return h}catch(e){}}
  const r=await fetch(u);if(c&&r.ok){try{await c.put(u,r.clone())}catch(e){}}return r}

@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-07f: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-07g: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -27,6 +27,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-
 .wrap{max-width:760px;margin:0 auto;padding:12px max(4vw,12px) 40px}
 h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* flight category on airport buttons (GitHub copy; weather via the Flight Desk relay) */
+.b.fc,input.fc{color:#fff!important;border-color:transparent!important}.b.fc small{color:#fff;opacity:.92}input.fc::placeholder{color:#fff}
+.fc-VFR{background:#0b7a3e!important}.fc-MVFR{background:#1f5fbf!important}.fc-IFR{background:#c62828!important}.fc-LIFR{background:#a1199f!important}
 </style></head><body><div class="wrap">
 
 <style>
@@ -487,7 +490,7 @@ function render(){
  const tmp=document.createElement('div');tmp.innerHTML=rows.filter(r=>r[1]).map(r=>r[1]).join(', ');rbPlain=tmp.textContent;
  if(allDone&&!rbAuto){rbAuto=true;setTimeout(()=>{saveClr();openRB()},250)}else if(!allDone)rbAuto=false;
  renderSaved();
- ls.set('ifrpad-cur',{v:SAVEV,st,cur});vcTick();
+ ls.set('ifrpad-cur',{v:SAVEV,st,cur});vcTick();paintCats();
 }
 function openRB(){const ch=ROWS.some(r=>/class="chg"/.test(r[1]));$('rbmBody').innerHTML=`<p class="hint">Tap each line as you read it back.${ch?' Amber = not in your filed route.':''}</p>`+ROWS.map(([L,v,ph])=>`<div class="ln${TICK.has(L)?' tk':''}" data-tick="${L}"><b>${TICK.has(L)?'✓':L}</b><span>${v||ph}</span></div>`).join('');$('rbm').classList.add('on');try{document.activeElement.blur()}catch(e){}}
 function saveClr(){if(!rbPlain)return;const L=ls.get('ifrpad-saved',[]);if(L[0]&&L[0].txt===rbPlain)return;L.unshift({t:Date.now(),from:trip.from,to:trip.to,filed:trip.filed,st:JSON.stringify(st),txt:rbPlain});ls.set('ifrpad-saved',L.slice(0,20));renderSaved()}
@@ -686,6 +689,25 @@ $('find').addEventListener('input',()=>{const v=$('find').value.trim().toUpperCa
  $('sugg').innerHTML=hits.join('')||'<span class="sub">No match.</span>'});
 document.addEventListener('click',e=>{if(e.target.closest('#sugg [data-a]')){$('find').value='';$('sugg').innerHTML=''}});
 $('tail').value=TAIL;if(TAIL)ls.set('ifrpad-tail',TAIL);$('tail').addEventListener('input',()=>{TAIL=$('tail').value.trim().toUpperCase();ls.set('ifrpad-tail',TAIL);render()});
+// flight category colors on airport buttons: VFR green, MVFR blue, IFR red, LIFR magenta.
+// Only outside Claude (the Claude viewer can't fetch weather); METARs come from aviationweather.gov through the
+// Flight Desk Cloudflare relay (5-min cache). Airports with no METAR stay plain.
+const WXR='https://flight-desk-relay.porsche1662.workers.dev',FC={},FCQ=new Set();let fcT=0,fcBusy=false;
+const canWx=(()=>{try{return window.top===window.self&&typeof fetch==='function'&&typeof location!=='undefined'&&/^(https:|http:\/\/(localhost|127\.0\.0\.1))/.test(location.href)}catch(e){return false}})();
+const fcId=v=>{v=String(v||'').toUpperCase().trim();return /^[A-Z]{3}$/.test(v)?'K'+v:v};
+function fcNeed(id){if(!/^[A-Z0-9]{3,4}$/.test(id)||FCQ.has(id))return;FCQ.add(id);clearTimeout(fcT);fcT=setTimeout(fcFetch,250)}
+async function fcFetch(){if(fcBusy)return;const ids=[...FCQ].slice(0,20);if(!ids.length)return;fcBusy=true;ids.forEach(i=>FCQ.delete(i));const now=Date.now();
+ try{const u='https://aviationweather.gov/api/data/metar?ids='+ids.join(',')+'&format=json';const r=await fetch(WXR+'/p?u='+encodeURIComponent(u));if(!r.ok)throw new Error('http '+r.status);const j=await r.json();
+  ids.forEach(i=>{FC[i]={cat:'',t:now}});(Array.isArray(j)?j:[]).forEach(m=>{if(m&&m.icaoId)FC[m.icaoId]={cat:String(m.fltCat||''),t:now}})}
+ catch(e){let again=false;ids.forEach(i=>{const n=((FC[i]||{}).n||0)+1;FC[i]={cat:(FC[i]||{}).cat||'',t:n<4?0:now,n};if(n<4)again=true});  // aviationweather.gov blips (502): try again shortly
+  if(again)setTimeout(paintCats,4000)}
+ fcBusy=false;paintCats();if(FCQ.size)fcFetch()}
+function paintCats(){if(!canWx)return;const all=['fc','fc-VFR','fc-MVFR','fc-IFR','fc-LIFR'];
+ const mark=(el,v)=>{el.classList.remove(...all);const id=fcId(v);if(!id)return;const f=FC[id];if(!f||Date.now()-f.t>600000){fcNeed(id);if(!f)return}
+  if(!/^(VFR|MVFR|IFR|LIFR)$/.test(f.cat))return;el.classList.add('fc','fc-'+f.cat);const s=el.querySelector&&el.querySelector('small');if(s&&!s.dataset.cat){s.dataset.cat=1;s.textContent=f.cat+' · '+s.textContent}};
+ document.querySelectorAll('[data-near]').forEach(b=>mark(b,b.dataset.near));
+ document.querySelectorAll('[data-a="apt"],[data-a="dst"],#padC [data-a="C"]').forEach(b=>mark(b,b.dataset.v));
+ ['from','to'].forEach(k=>{const el=$(k);if(el.value&&apt(el.value))mark(el,el.value);else el.classList.remove(...all)})}
 // nearest airports to where you are: tap one to make it From
 let GPS=null;const inFrame=(()=>{try{return window.top!==window.self}catch(e){return true}})();
 function nearList(la,lo){const out=[],add=(S,pub)=>{if(!S)return;for(const k in S){const a=S[k],d=nm(a[0],a[1],la,lo);if(d<60)out.push([d,k,a,pub])}};add(N&&N.A,1);add(PRIV,0);const seen=new Set();return out.sort((a,b)=>a[0]-b[0]).filter(x=>{const l=aptLbl(x[1]);return !seen.has(l)&&seen.add(l)}).slice(0,3)}
@@ -695,7 +717,7 @@ function renderNear(msg){const el=$('nearPad'),bt=t=>`<button class="b" id="near
  if(!N){el.innerHTML='<span class="sub">Loading airports…</span>';return}
  const L=nearList(GPS.la,GPS.lo);
  el.innerHTML=(L.length?L.map(([d,k,a,pub],i)=>{const x=GPS.la-a[0],y=(GPS.lo-a[1])*Math.cos(a[0]*Math.PI/180),c=CARD[Math.round(((Math.atan2(y,x)*180/Math.PI+360)%360)/45)%8];
-  return `<button class="b${i?'':' on'}" data-near="${esc(aptLbl(k))}">${esc(aptLbl(k))}<small>${d<0.5?'on the field':(d<10?d.toFixed(1):Math.round(d))+' nm '+c} · ${esc(a[2])}${pub?'':' · private'}</small></button>`}).join(''):'<span class="sub" style="align-self:center">No airport within 60 nm.</span>')+bt('Refresh')}
+  return `<button class="b${i?'':' on'}" data-near="${esc(aptLbl(k))}">${esc(aptLbl(k))}<small>${d<0.5?'on the field':(d<10?d.toFixed(1):Math.round(d))+' nm '+c} · ${esc(a[2])}${pub?'':' · private'}</small></button>`}).join(''):'<span class="sub" style="align-self:center">No airport within 60 nm.</span>')+bt('Refresh');paintCats()}
 function locate(){const off=inFrame?'Location is blocked inside Claude. Open the IFR Pad home-screen app or porsche1662.github.io/ifr-clearance-pad.':'Location is off. iPhone: Settings › Privacy & Security › Location Services › Safari Websites › While Using.';
  if(!navigator.geolocation){renderNear(off);return}
  renderNear('Finding you…');let ans=false;const t=setTimeout(()=>{if(!ans)renderNear(inFrame?off:'No answer from location yet. Allow it if asked, or check Settings › Privacy & Security › Location Services.')},20000);

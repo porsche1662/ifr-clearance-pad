@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>IFR Clearance Pad</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="IFR Pad">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#0e1110">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<!-- standalone build 2026-12-07b: runs without Claude; saved clearances stay on this device (localStorage) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm cockpit kneeboard, nothing extra
+   IDEA: a CRAFT clearance card that knows the airway chart
+   PICTURE: the live readback strip, big, plus a route pad that only shows what comes next
+   COLOUR: instrument black, panel grey, avionics green readback, amber cautions, cyan airways
+   TYPE: Barlow Condensed for fixes/numbers, Barlow body; LAYOUT: one column, sticky readback */
+:root{color-scheme:light dark;--bg:light-dark(#eceeea,#0e1110);--panel:light-dark(#fff,#181c1a);--line:light-dark(#cfd3cd,#2a302d);--ink:light-dark(#121513,#e9ede9);--dim:light-dark(#5b625d,#9aa39d);--go:light-dark(#0b7a3e,#3ee08a);--amb:light-dark(#9a5b00,#ffb547);--awy:light-dark(#0b5f8a,#5cc8ff);--on:light-dark(#121513,#3ee08a);--onink:light-dark(#fff,#0e1110)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:12px max(4vw,12px) 40px}
+h1,h2{font-family:"Barlow Condensed",Barlow,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><div class="wrap">
+
+<style>
+header{margin:4px 0 10px}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:700}
+.sub{color:var(--dim);font-size:14px}
+.strip{position:sticky;top:0;z-index:5;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:14px;box-shadow:0 6px 18px rgb(0 0 0/.12)}
+.rb{font-family:"Barlow Condensed",sans-serif;font-size:clamp(22px,5.4vw,30px);line-height:1.15;color:var(--go);min-height:2.3em;word-break:break-word}
+.rb .q{color:var(--dim)}
+.cr{display:flex;gap:8px;align-items:baseline;padding:0 6px;border-radius:6px;cursor:pointer;font-size:clamp(17px,4.4vw,22px);line-height:1.18}
+.strip{padding:8px 10px}
+.strip .rb{min-height:0}
+.strip .acts{margin-top:6px}
+.strip .acts .b{padding:5px 12px;min-height:0;font-size:16px}
+.cr>b{flex:0 0 1.1em;font-weight:700;color:var(--dim)}
+.cr.now{background:rgba(0,0,0,.06)}.cr.now>b{color:var(--go)}
+.cr.ok>b{color:var(--go)}
+.acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.rbm{position:fixed;inset:0;z-index:50;background:var(--bg);padding:18px 16px 24px;display:none;flex-direction:column;overflow:auto}
+.rbm.on{display:flex}
+.rbm .ln{display:flex;gap:14px;font:700 clamp(30px,8.4vw,54px)/1.12 "Barlow Condensed",sans-serif;color:var(--go);margin-bottom:12px;word-break:break-word}
+.rbm .ln b{color:var(--dim);flex:0 0 1.1em}
+.rbm .acts .b{font-size:20px;min-height:52px;padding:8px 18px}
+#voice{font-size:14px;color:var(--dim);margin-top:6px}#voice:empty{display:none}#voice b{color:var(--ink)}
+.b.rec{background:#c62828;color:#fff;border-color:#c62828}
+body.glove .b{min-height:58px;font-size:20px;padding:10px 16px}
+body.glove .pad{gap:12px}
+body.glove .keys .b{min-height:58px;font-size:26px}
+.kp{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--panel);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom));display:none;box-shadow:0 -6px 18px rgb(0 0 0/.18)}
+.kp.on{display:block}
+.kr{display:flex;gap:4px;margin:0 auto 4px;max-width:640px}
+.kr .b{flex:1 1 0;min-height:42px;padding:0;font-size:21px;min-width:0}
+.kr.dg .b{min-height:34px;font-size:17px}
+.kr .b.w{flex:1.6 1 0;font-size:16px}
+body.kpon .wrap{padding-bottom:250px}
+body.kpon .strip .acts,body.kpon #voice{display:none}
+body.kpon .ch{font-size:18px;line-height:1.25}
+body.kpon .chips{margin-top:4px}
+body.typing #quick{display:none}
+body.glove .kr .b{min-height:50px}
+.chg{color:var(--amb);text-decoration:underline dotted 2px;text-underline-offset:3px}
+#vc{font:700 19px "Barlow Condensed",sans-serif;margin-top:5px;padding:2px 8px;border-radius:8px;color:var(--go)}#vc:empty{display:none}
+#vc.amb{color:var(--onink);background:var(--amb)}#vc.red{color:#fff;background:#c62828}
+#exp{background:#c62828;color:#fff;border-radius:10px;padding:8px 12px;font-weight:600;margin:0 0 10px}
+.rbm .ln{cursor:pointer}.rbm .ln.tk{opacity:.5}.rbm .ln.tk b{color:var(--go)}
+.rbm .hint{font-size:14px;color:var(--dim);margin:0 0 10px}
+@media (min-width:900px){
+ .wrap{max-width:1200px;display:grid;grid-template-columns:minmax(340px,430px) minmax(0,1fr);column-gap:18px;align-items:start}
+ .wrap>*{grid-column:2}.wrap>header{grid-column:1/-1}
+ .wrap>.strip{grid-column:1;grid-row:2/span 40;top:12px}
+}
+.b.flash,.b.flash.on,.b.flash small{background:#000!important;color:#fff!important;border-color:#000!important;transition:none}
+.b:active{background:#000;color:#fff}
+/* inputs: same lettering as the buttons; quieter hints */
+input{font:600 20px/1.2 "Barlow Condensed",Barlow,sans-serif;letter-spacing:.04em;min-height:46px}
+input::placeholder{font:400 15px Barlow,sans-serif;letter-spacing:0;color:var(--dim);opacity:.8}
+#sC .row{margin-top:10px}
+#sC .pad .b{min-width:96px}
+#climS .b small,#padC .b small{font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+:root[data-theme=night]{color-scheme:dark;--bg:#000;--panel:#0b0101;--line:#3a0d0a;--ink:#ff4f3d;--dim:#b03a2c;--go:#ff7a45;--amb:#ffb000;--awy:#ff9a80;--on:#ff4f3d;--onink:#000}
+.cr{font-size:clamp(19px,4.9vw,24px)}
+.cr>b{flex:0 0 1.3em;font-size:1.3em;line-height:1.05}
+.fz{display:flex;gap:10px;align-items:baseline;font:700 clamp(24px,6.6vw,34px)/1.1 "Barlow Condensed",sans-serif;color:var(--go);cursor:pointer;word-break:break-word;padding:2px 4px}
+.fz>b{flex:0 0 auto;color:var(--ink);font-size:1.25em}
+.fz .q{color:var(--dim)}
+.chips{display:flex;gap:5px;margin-top:5px}
+.strip .acts{gap:6px;margin-top:5px;flex-wrap:nowrap}
+.strip .acts .b{padding:3px 10px;font-size:16px;min-height:34px;white-space:nowrap;flex:1 1 auto}
+.ch{flex:1;text-align:center;font:700 20px/1.3 "Barlow Condensed",sans-serif;border:1.5px solid var(--line);border-radius:9px;color:var(--dim);cursor:pointer}
+.ch.ok{color:var(--go);border-color:var(--go)}
+.ch.all{flex:2.2;background:var(--go);color:var(--onink);border-color:var(--go);letter-spacing:.06em}
+.ch.cur{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<header><h1 id="ttl">KPCW → KBCT clearance pad</h1><div class="sub">Tap what you hear in CRAFT order. Read back the green card.</div>
+<div hidden><button id="pNight"></button><button id="pGlove"></button></div></header>
+<div id="exp" hidden></div>
+<div class="strip" aria-live="polite">
+  <div class="rb" id="rb"></div>
+  <div id="vc"></div>
+  <div class="acts"><button class="b" id="undo">Undo</button><button class="b" id="clear">Clear</button><button class="b" id="copy">Copy</button><button class="b" id="ffCopy">ForeFlight</button><button class="b" id="rbOpen" hidden>Read back</button><button class="b" id="mic" aria-label="Listen">&#127908;</button></div>
+  <div id="voice"></div>
+</div>
+
+<style>
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+h2{margin:0 0 8px;font-size:22px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h2 b{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:8px;background:var(--ink);color:var(--bg);font-size:20px}
+h2 span{font:400 14px Barlow,sans-serif;color:var(--dim)}
+.pad{display:flex;flex-wrap:wrap;gap:8px}
+.b{font:600 17px "Barlow Condensed",sans-serif;letter-spacing:.02em;min-height:44px;padding:6px 13px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-align:center}
+.b:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--go);outline-offset:2px}
+.b.on{background:var(--on);color:var(--onink);border-color:var(--on)}
+.b.big{font-size:20px;min-width:60px}
+.lik .b{font-size:22px;min-height:56px;padding:8px 16px}
+.more{margin-top:12px;padding:8px 10px}
+.b.aw{color:var(--awy);border-color:var(--awy)}
+.b.st{color:var(--amb);border-color:var(--amb)}
+.b.fl{box-shadow:inset 0 0 0 2px var(--go)}
+.b small{display:block;font:400 12px Barlow,sans-serif;opacity:.8;letter-spacing:0}
+.grp{font-size:13px;color:var(--dim);margin:12px 0 5px}
+input,textarea{font:16px Barlow,sans-serif;width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.row{display:flex;gap:8px;margin-top:8px}.row input{flex:1}
+.note{font-size:13px;color:var(--amb);margin:8px 0 0}
+.here{font:700 20px "Barlow Condensed",sans-serif;margin:0 0 4px}.here em{font-style:normal;color:var(--awy)}
+.sq{font:700 24px "Barlow Condensed",sans-serif;letter-spacing:.2em;text-align:center;padding:0;line-height:1.2}
+.keys{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-top:4px}
+.keys .b{min-height:38px;padding:4px 0;font-size:18px;min-width:0}
+</style>
+
+<section><h2><b>✈</b>Trip <span>any two US airports</span></h2>
+<div class="row"><input id="from" placeholder="From, e.g. KPCW" autocapitalize="characters" maxlength="4"><input id="to" placeholder="To, e.g. KBCT" autocapitalize="characters" maxlength="4"><button class="b" id="go">Load</button></div>
+<div hidden>
+<div class="row"><input id="tail" placeholder="Tail number, e.g. N224LW" autocapitalize="characters" maxlength="7" style="max-width:220px"></div>
+<textarea id="filed" rows="2" style="margin-top:8px" placeholder="Optional: paste your filed route (ForeFlight / Garmin text is fine). Matching buttons get a green ring."></textarea>
+<div class="acts"><button class="b" id="pasteRoute">Paste route from clipboard</button></div>
+<div id="pfr"></div></div><p class="note" id="tripNote">Loading FAA data…</p></section>
+
+<section id="sC"><h2><b>C</b>Clearance limit</h2><div class="pad" id="padC"></div>
+<div class="row"><input id="clim" placeholder="Other clearance limit (fix or airport)" autocapitalize="characters" autocomplete="off" spellcheck="false"></div><div class="pad" id="climS" style="margin-top:8px"></div></section>
+
+<section id="sR"><h2><b>R</b>Route <span>only what can come next is shown</span></h2>
+<p class="here" id="here"></p>
+<style>.qrow{display:flex;gap:6px;align-items:center;margin:2px 0 4px}.qrow input{flex:1;font:700 22px "Barlow Condensed",sans-serif;letter-spacing:.08em;padding:6px 10px}.qrow .b{min-height:38px;padding:4px 11px;font-size:15px}</style>
+<div class="qrow"><input id="qf" inputmode="none" placeholder="First letter…" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="6" enterkeyhint="go"><button class="b" id="qkF" aria-pressed="false">Waypoint</button><button class="b aw" id="qkA" aria-pressed="false">Airway</button></div>
+<div class="pad" id="quick" style="margin:6px 0 4px"></div>
+<div id="routePads"><p class="sub">Loading FAA airway data…</p></div>
+<div class="row"><input id="find" placeholder="Not listed? Fix, airway or STAR" autocapitalize="characters"><button class="b" id="addFind">Add</button></div>
+<div class="pad" id="sugg" style="margin-top:8px"></div><p class="note" id="findNote"></p>
+</section>
+
+<section id="sA"><h2><b>A</b>Altitude</h2>
+<div class="grp">Climb and maintain</div><div class="pad" id="padA"></div>
+<div class="grp">Expect … 10 minutes after departure</div><div class="pad" id="padX"></div></section>
+
+<section id="sF"><h2><b>F</b>Frequency</h2>
+<div class="pad" id="padF"></div>
+<div class="row"><input id="fq" inputmode="decimal" placeholder="Other, e.g. 134.75"></div></section>
+
+<section id="sT"><h2><b>T</b>Transponder</h2>
+<div class="sq" id="sq">_ _ _ _</div>
+<div class="keys" id="keys"></div></section>
+
+<section><h2><b>+</b>Release &amp; void <span>untowered field</span></h2>
+<div class="pad" id="padV"></div>
+<div class="row"><input id="vt" inputmode="numeric" maxlength="4" placeholder="Void time, Zulu e.g. 1530"><button class="b" id="addV">Set</button></div></section>
+
+<style>
+details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+summary{cursor:pointer;font-weight:600;min-height:28px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}td{padding:6px 4px;border-top:1px solid var(--line)}td:last-child{text-align:right;white-space:nowrap;font-family:"Barlow Condensed",sans-serif;font-size:18px}
+.foot{font-size:13px;color:var(--dim);margin-top:14px}
+</style>
+<details id="savedBox" style="margin-bottom:12px"><summary>Saved clearances</summary><div id="savedList"></div></details>
+<div class="rbm" id="rbm" role="dialog" aria-label="Read back"><div id="rbmBody"></div><div class="acts"><button class="b" id="rbmCopy">Copy</button><button class="b" id="rbmFF">Copy route → ForeFlight</button><button class="b" id="rbmSave">Save</button><button class="b" id="rbmClose">Close</button></div></div>
+<details><summary>KPCW &amp; KBCT frequencies</summary>
+<table>
+<tr><td>KPCW CTAF / UNICOM</td><td>122.8</td></tr>
+<tr><td>KPCW AWOS-3</td><td>118.775</td></tr>
+<tr><td>KPCW clearance by phone (Cleveland Approach) — confirm current</td><td>216-352-2323</td></tr>
+<tr><td>Cleveland Approach / Departure</td><td>126.35</td></tr>
+<tr><td>KBCT D-ATIS</td><td>121.125</td></tr>
+<tr><td>Palm Beach Approach</td><td>127.35</td></tr>
+<tr><td>Palm Beach App on CPTAN / CLMNT / JESTR / MLB / STOOP STARs</td><td>124.6</td></tr>
+<tr><td>Palm Beach App on TTYLR STAR</td><td>125.2</td></tr>
+<tr><td>KBCT Tower (0700–2300)</td><td>118.425</td></tr>
+<tr><td>KBCT Ground / Clearance</td><td>121.8</td></tr>
+</table>
+<p class="note">JESTR is turboprop-only and STOOP is jet-only. KPCW has special takeoff minimums / departure procedures: brief them.</p>
+</details>
+<div class="kp" id="kp" aria-label="Letter keypad"></div>
+<p class="foot" id="foot">Airways, fixes, MEAs, STARs and SIDs from the FAA NASR 28-day data, cycle 26 Nov 2026 (next cycle 24 Dec 2026). Private airfields from OurAirports. Not for navigation. ATC's words win — read back what you heard.</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let TAIL=ls.get('ifrpad-tail','N224LW'),kpHide=false,BP=null,ALLDONE=false,rbAuto=false,ROWS=[],cur='',qf='',qk='',rbPlain='',N=null,onAw=null,PFR=null,moreOpen=false,RK=null,DEG=null,INPROC=null,PRIV=null;
+let trip=ls.get('ifrpad-trip2',{from:'KPCW',to:'KBCT',filed:'KPCW APE J83 SPAYD Q149 BURGG IRQ WIGVO Q77 WAKKO RACNO TTYLR5 KBCT'.split(' ')});let alt=ls.get('ifrpad-alt','L');
+const altOk=a=>true;const lowAw=a=>/^[VT]/.test(a);
+const st={C:'',R:[],A:'',X:'',F:'',T:'',V:[],vt:''};const hist=[];
+const TICK=new Set(),SAVEV='nav-2612-cifp';let FQ=null;
+const push=()=>{hist.push(JSON.stringify(st));TICK.clear()};
+const A=['2000','3000','4000','5000','6000'];
+const X=['5000','6000','7000','8000','9000','10000','11000','12000'];
+const FPRE={KPCW:[['126.35','Cleveland Dep'],['122.8','CTAF']]};
+const V=['Hold for release','Released','Clearance void if not off by'];
+const PH=['Radar vectors','Fly runway heading','Fly heading ___','Direct','Then as filed','As filed'];
+
+const rdx=v=>{const m=/^([A-Z]{2,5})(\d{3})(\d{3})$/.exec(v);return m?{nav:m[1],brg:+m[2],dist:+m[3]}:null};
+function rdPoint(v,pos){const m=rdx(v);if(!m)return -1;const ex=N.P.findIndex(p=>p[0]===v&&p[3]==='R');if(ex>=0)return ex;let best=null,bd=1e9;N.P.forEach(p=>{if(p[0]===m.nav&&(m.nav.length<=3?p[3]==='N':p[3]!=='R'&&p[3]!=='A')){const d=pos?nm(p[1],p[2],pos.la,pos.lo):0;if(d<bd){bd=d;best=p}}});if(!best)return -1;
+ const ap=Object.values(N.A).reduce((a,b)=>nm(a[0],a[1],best[1],best[2])<nm(b[0],b[1],best[1],best[2])?a:b);const varW=0;// magnetic: approximate with true bearing + local variation
+ const vv=localVar(best[1],best[2]);const t=(m.brg-vv)*Math.PI/180;const la=best[1]+m.dist*Math.cos(t)/60,lo=best[2]+m.dist*Math.sin(t)/60/Math.cos(best[1]*Math.PI/180);
+ N.P.push([v,+la.toFixed(4),+lo.toFixed(4),'R']);return N.P.length-1}
+const localVar=(la,lo)=>{/* rough US magnetic variation model, degrees East positive */return -0.0003*0+(-(lo+96)*0.37)+(la-38)*0.02};
+const nm=(a,b,c,d)=>{const x=(a-c)*60,y=(b-d)*60*Math.cos((a+c)*Math.PI/360);return Math.hypot(x,y)};
+// FAA public fields first, then private fields (priv.json, OurAirports) for From/To
+const apt=id=>{if(!N||!id)return null;const a=N.A[id]||N.A[id.replace(/^K/,'')]||(PRIV&&(PRIV[id]||PRIV[id.replace(/^K/,'')]));return a};
+const lid=id=>id&&id.length===4&&id[0]==='K'?id.slice(1):id;
+const aptLbl=k=>/^[A-Z]{3}$/.test(k)?'K'+k:k;
+// an airport used as a route point ("direct Punta Gorda"): becomes a point the first time it is picked
+function aptPoint(id){if(!N)return -1;const S=(N.A[lid(id)]||N.A[id])?N.A:(PRIV||{}),k=S[lid(id)]?lid(id):S[id]?id:null;if(!k)return -1;const lb=aptLbl(k),a=S[k];let i=N.P.findIndex(p=>p[0]===lb&&p[3]==='A');if(i<0){N.P.push([lb,a[0],a[1],'A']);i=N.P.length-1}return i}
+
+// walk the route tokens to find where we are
+function where(){
+ const d=apt(trip.from),dest=apt(trip.to);
+ let pos=d?{la:d[0],lo:d[1],pi:-1,id:trip.from}:null,pend=null,done=false;
+ for(const t of st.R){
+  if(t.k==='fix'){const p=N.P[t.pi];pos={la:p[1],lo:p[2],pi:t.pi,id:p[0]};pend=null}
+  else if(t.k==='awy'){pend={k:'awy',aw:t.v,e:t.e}}
+  else if(t.k==='sid'){pend={k:'sid',v:t.v}}
+  else if(t.k==='star'||t.k==='dst'){done=true;pend=null}
+ }
+ return {pos,pend,done,dest};
+}
+function entryIdx(aw,pos){
+ const seq=N.AW[aw];let bi=0,bd=1e9;
+ seq.forEach((pi,i)=>{const p=N.P[pi];const dd=pi===pos.pi?-1:nm(p[1],p[2],pos.la,pos.lo);if(dd<bd){bd=dd;bi=i}});return bi;
+}
+const isFiled=v=>trip.filed.includes(v);
+const CARD=['N','NE','E','SE','S','SW','W','NW'];
+const cardOf=pi=>{const p=N.P[pi],x=p[1]-BP.la,y=(p[2]-BP.lo)*Math.cos(p[1]*Math.PI/180);return CARD[Math.round(((Math.atan2(y,x)*180/Math.PI+360)%360)/45)%8]};
+const skel=w=>w.replace(/[AEIOUY]/g,'').replace(/(.)\1+/g,'$1');
+const lev1=(a,b)=>{if(a===b)return true;if(Math.abs(a.length-b.length)>1)return false;let i=0,j=0,e=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++;continue}if(++e>1)return false;if(a.length>b.length)i++;else if(b.length>a.length)j++;else{i++;j++}}return e+(a.length-i)+(b.length-j)<=1};
+// first-letter match; from 3 letters also sound-alike (HIBI finds HIBBI)
+const qm=n=>n.startsWith(qf)||(qf.length>=3&&/^[A-Z]+$/.test(qf)&&n[0]===qf[0]&&((skel(qf).length>=2&&skel(n).startsWith(skel(qf)))||lev1(n.slice(0,qf.length),qf)||lev1(n.slice(0,qf.length+1),qf)));
+const fixBtn=(pi,sub,cls='')=>{if(sub&&BP)sub=String(sub).replace(/^(\d+) nm/,(m,n)=>n==='0'?m:`${n} nm ${cardOf(pi)}`);const p=N.P[pi];return `<button class="b ${cls}${isFiled(p[0])?' fl':''}" data-a="fix" data-pi="${pi}">${esc(p[0])}${sub?`<small>${esc(sub)}</small>`:''}</button>`};
+const tagBtn=(k,v,sub,cls,extra='')=>`<button class="b ${cls}${isFiled(v)?' fl':''}" data-a="${k}" data-v="${esc(v)}" ${extra}>${esc(v)}${sub?`<small>${esc(sub)}</small>`:''}</button>`;
+
+// Ranker trained on 2,342 FAA preferred low-altitude routes (eastern US): scores every fix and airway that could come next.
+function rankCands(pos,dest,here,first,lastAwV){
+ if(!RK)return [];
+ const APF=/^(CF|FF|RW|FA)[A-Z0-9]{2,3}$/,sE=new Set(),sO=new Set(),sd=new Set();
+ destStars().forEach(([n,s])=>{Object.values(s.t).forEach(q=>{if(q.length&&q[0]!=null)sE.add(q[0]);q.forEach(i=>{if(i!=null)sO.add(i)})});s.b.forEach(i=>{if(i!=null)sO.add(i)})});
+ if(first){const L=lid(trip.from);Object.values(N.D).filter(s=>s.a.includes(L)).forEach(s=>{Object.values(s.t).forEach(q=>q.forEach(i=>{if(i!=null)sd.add(i)}));s.b.forEach(i=>{if(i!=null)sd.add(i)})})}
+ const ux=(dest[0]-pos.la)*60,uy=(dest[1]-pos.lo)*60*Math.cos((dest[0]+pos.la)*Math.PI/360),L=Math.hypot(ux,uy)||1;
+ const K=[],F=[],tDd=j=>nm(N.P[j][1],N.P[j][2],dest[0],dest[1]);
+ N.P.forEach((p,i)=>{if(i===pos.pi||p[3]==='I'||p[3]==='A'||p[3]==='R')return;const d=nm(p[1],p[2],pos.la,pos.lo);if(!(d>0.5&&d<250))return;const tD=nm(p[1],p[2],dest[0],dest[1]);if(!(tD<here+(first?60:25)))return;
+  const x=(p[1]-pos.la)*60,y=(p[2]-pos.lo)*60*Math.cos((p[1]+pos.la)*Math.PI/360),xt=Math.abs(x*uy-y*ux)/L;
+  const lf=Math.max(-1,Math.min(1,(here-tD)/Math.max(d,1))),ld=Math.log(d+1),deg=DEG[i],vor=p[3]==='N'?1:0;
+  F.push([ld,d/100,lf,Math.min(xt,60)/10,Math.min(xt/Math.max(d,1),2),deg,vor,p[3]==='B'?1:0,sE.has(i)?1:0,sO.has(i)?1:0,sd.has(i)?1:0,APF.test(p[0])?1:0,first?1:0,first?ld:0,first?vor:0,tD<30?1:0,(INPROC[i]&&deg===0)?1:0,Math.min(d/Math.max(here,1),3),here<150?ld:0,tD>=here?1:0,0,0,0,0,0]);K.push('f'+i)});
+ if(pos.pi>=0)[...new Set(onAw[pos.pi]||[])].forEach(a=>{if(a===lastAwV)return;const q=N.AW[a],e=q.indexOf(pos.pi);let best=-1e9,endd=1e9;
+  for(const g of [q.slice(e+1,e+7),q.slice(0,e).reverse().slice(0,6)])if(g.length)best=Math.max(best,here-Math.min(...g.map(tDd)));
+  for(const g of [q.slice(e+1),q.slice(0,e)])if(g.length)endd=Math.min(endd,tDd(g[g.length-1]));
+  const f=new Array(25).fill(0);f[20]=1;f[21]=best/100;f[22]='VT'.includes(a[0])?1:0;f[23]='JQY'.includes(a[0])?1:0;f[24]=Math.min(endd,here*2)/Math.max(here,1);F.push(f);K.push('w'+a)});
+ const pts=[],aws=[];F.forEach((f,i)=>(f[20]?aws:pts).push(i));
+ const rk=(ix,key)=>{const m=new Map();ix.slice().sort((a,b)=>key(a)-key(b)).forEach((i,k)=>m.set(i,Math.min(k,60)));return m};
+ const r1=rk(pts,i=>F[i][1]),r2=rk(pts,i=>F[i][3]+F[i][1]*0.2),r3=rk(pts,i=>-(F[i][2]*2-F[i][1]+F[i][6]+F[i][5]*0.3)),r4=rk(aws,i=>-F[i][21]);
+ F.forEach((f,i)=>{if(f[20])f.push(0,0,0,r4.get(i));else f.push(r1.get(i),r2.get(i),r3.get(i),0)});
+ const sc=f=>{let s=0;for(const t of RK){let k=0;while(t[0][k]>=0)k=f[t[0][k]]<=t[1][k]?t[2][k]:t[3][k];s+=t[4][k]}return s};
+ return K.map((k,i)=>({k,s:sc(F[i]),f:F[i]})).sort((a,b)=>b.s-a.s);
+}
+function destStars(){const L=lid(trip.to);return Object.entries(N.S).filter(([n,s])=>s.a.includes(L))}
+function starsFrom(id){
+ return destStars().filter(([n,s])=>Object.entries(s.t).some(([tn,pts])=>pts.some(pi=>N.P[pi][0]===id))||s.b.some(pi=>N.P[pi][0]===id)).map(([n,s])=>{
+  const tn=Object.entries(s.t).find(([tn,pts])=>N.P[pts[0]]&&N.P[pts[0]][0]===id);return [n,tn?tn[0]+' transition':'on arrival']});
+}
+// the filed route as a line on the map (airways drawn straight between their entry and exit)
+let FPc={k:'',v:[]};
+function filedPath(){const k=trip.filed.join(' ')+'|'+trip.from+'|'+trip.to;if(FPc.k===k)return FPc.v;const f=apt(trip.from),t=apt(trip.to),v=[];
+ if(f&&trip.filed.length>2){let la=f[0],lo=f[1];v.push([la,lo]);
+  for(const x of trip.filed){if(N.AW[x]||N.S[x]||N.D[x]||apt(x))continue;let b=null,bd=600;N.P.forEach(p=>{if(p[0]===x){const d=nm(p[1],p[2],la,lo);if(d<bd){bd=d;b=p}}});if(b){la=b[1];lo=b[2];v.push([la,lo])}}
+  if(t)v.push([t[0],t[1]])}
+ FPc={k,v};return v}
+function xtPath(la,lo,v){let m=1e9;for(let i=1;i<v.length;i++){const [a1,o1]=v[i-1],[a2,o2]=v[i],c=Math.cos(la*Math.PI/180);
+ const bx=(a2-a1)*60,by=(o2-o1)*60*c,px=(la-a1)*60,py=(lo-o1)*60*c,L2=bx*bx+by*by;let t=L2?(px*bx+py*by)/L2:0;t=Math.max(0,Math.min(1,t));m=Math.min(m,Math.hypot(px-t*bx,py-t*by))}return m}
+function routePads(){const s0=qk;if(/^[VTJQ]\d/.test(qf))qk='awy';try{return routePads0()}finally{qk=s0}}
+function routePads0(){
+ const {pos,pend,done,dest}=where();BP=pos;let h='';
+ if(!pos||!dest){$('here').textContent='';return '<p class="sub">Enter two US airports in Trip.</p>'}
+ const toD=(la,lo)=>nm(la,lo,dest[0],dest[1]);
+ $('here').innerHTML=done?`Route complete`:pend&&pend.k==='awy'?`Now on <em>${esc(pend.aw)}</em> from ${esc(N.P[N.AW[pend.aw][pend.e]][0])}${N.P[N.AW[pend.aw][pend.e]][0]!==pos.id?' (nearest to '+esc(pos.id)+')':''} — pick the exit fix`:`At ${esc(pos.id)} · ${Math.round(toD(pos.la,pos.lo))} nm to ${esc(trip.to)}`;
+ if(done) return '<p class="sub">Use Undo to change the arrival.</p>';
+ if(pend&&pend.k==='awy'){
+  const seq=N.AW[pend.aw],m=N.M[pend.aw]||[],e=pend.e;
+  const startD=toD(N.P[seq[e]][1],N.P[seq[e]][2]);
+  // both directions; judge each by progress over its next few points, not by the airway's far end
+  const dirs=[[1,seq.slice(e+1)],[-1,seq.slice(0,e).reverse()]].filter(d=>d[1].length).map(([dir,list])=>{
+   let run=0,prev=N.P[seq[e]];const pts=[];
+   for(let k=0;k<list.length&&k<90;k++){const pi=list[k],p=N.P[pi];run+=nm(prev[1],prev[2],p[1],p[2]);prev=p;if(run>700)break;pts.push({pi,run,si:dir>0?e+k:e-k-1,dd:toD(p[1],p[2])})}
+   const best=Math.min(...pts.slice(0,6).map(x=>x.dd));
+   return {dir,pts:pts.filter(x=>x.dd<startD+40),best,end:pts.length?N.P[pts[pts.length-1].pi][0]:''}}).filter(d=>d.pts.length);
+  dirs.sort((a,b)=>a.best-b.best);
+  const sn=new Map();destStars().forEach(([n,s])=>Object.entries(s.t).forEach(([tn,pts])=>{const id=N.P[pts[0]]?.[0];if(id)sn.set(id,n)}));
+  const pfrW=new Set();pfrList().filter(([dd,r])=>r[0]===lid(trip.from)).forEach(([dd,r])=>r[6].split(/\s+/).forEach(x=>pfrW.add(x)));
+  const btnOf=x=>{const p=N.P[x.pi],mea=m[x.si]||0;return fixBtn(x.pi,`${Math.round(x.run)} nm${mea?' · MEA '+mea:''}${sn.has(p[0])?' · '+sn.get(p[0]):''}`,sn.has(p[0])?'st':'')};
+  if(qf){const mm=[];dirs.forEach(d=>d.pts.forEach(x=>{if(qm(N.P[x.pi][0]))mm.push(x)}));mm.sort((a,b)=>a.run-b.run);
+   return h+`<div class="grp">On ${esc(pend.aw)}, starting with ${esc(qf)}</div><div class="pad lik">${mm.slice(0,24).map(btnOf).join('')||'<span class="sub">No point on '+esc(pend.aw)+' starts with '+esc(qf)+'.</span>'}</div>`}
+  const e0=N.P[seq[e]],ex0=(dest[0]-e0[1])*60,ey0=(dest[1]-e0[2])*60*Math.cos((dest[0]+e0[1])*Math.PI/360),eL=Math.hypot(ex0,ey0)||1;
+  const exCor=pi=>{const p=N.P[pi],x=(p[1]-e0[1])*60,y=(p[2]-e0[2])*60*Math.cos((p[1]+e0[1])*Math.PI/360);return Math.abs(x*ey0-y*ex0)/eL<=20};
+  const good=[];dirs.forEach((d,di)=>d.pts.forEach((x,k)=>{const id=N.P[x.pi][0];if(!isFiled(id)&&!exCor(x.pi))return;
+   if(isFiled(id)||pfrW.has(id)||sn.has(id)||(onAw[x.pi]||[]).length>1||N.P[x.pi][3]==='N'||k===d.pts.length-1)good.push([x,di])}));
+  const rank=([x,di])=>{const id=N.P[x.pi][0];return (isFiled(id)?0:pfrW.has(id)?1:sn.has(id)?2:N.P[x.pi][3]==='N'?3:4)+di*2.5+(x.dd>startD?1.5:0)};
+  const top=good.sort((a,b)=>rank(a)-rank(b)||a[0].run-b[0].run).slice(0,6).map(g=>g[0]).sort((a,b)=>a.run-b.run);
+  h+=`<div class="grp">Exit fix on ${esc(pend.aw)}</div><p class="sub" style="margin:0">Type the first letter of the exit fix.</p>`;
+  const tot=dirs.reduce((t,d)=>t+d.pts.length,0);
+  h+=`<details class="more"${moreOpen?' open':''}><summary>More: all ${tot} points on ${esc(pend.aw)}</summary>${dirs.map(d=>`<div class="grp" style="margin-top:8px">Toward ${esc(d.end)}</div><div class="pad">${d.pts.map(btnOf).join('')}</div>`).join('')}</details>`;
+  return h;
+ }
+ if(pend&&pend.k==='sid'){
+  const s=N.D[pend.v];h+=`<div class="grp">${esc(pend.v)} transitions (exit fixes)</div><div class="pad">${Object.entries(s.t).map(([tn,pts])=>{const pi=pts[pts.length-1];return pi!=null?fixBtn(pi,'transition'):''}).join('')}</div>`;
+ }
+ const here=toD(pos.la,pos.lo),items=new Map(),dpt=(pi)=>nm(pos.la,pos.lo,N.P[pi][1],N.P[pi][2]);
+ const fl=v=>isFiled(v);
+ const usedPi=new Set(st.R.filter(t=>t.k==='fix').map(t=>t.pi));
+ const COR=20,cux=(dest[0]-pos.la)*60,cuy=(dest[1]-pos.lo)*60*Math.cos((dest[0]+pos.la)*Math.PI/360),cL=Math.hypot(cux,cuy)||1;
+ const xtOf=pi=>{const p=N.P[pi],x=(p[1]-pos.la)*60,y=(p[2]-pos.lo)*60*Math.cos((p[1]+pos.la)*Math.PI/360),al=(x*cux+y*cuy)/cL;return al<-5?1e9:Math.abs(x*cuy-y*cux)/cL};
+ const FP=filedPath(),pathXt=pi=>{if(FP.length<2)return 1e9;const p=N.P[pi];return xtPath(p[1],p[2],FP)};
+ const conn=new Set();if(pos.pi>=0)(onAw[pos.pi]||[]).forEach(a=>N.AW[a].forEach(x=>conn.add(x)));
+ const FL0=(USE[trip.from]||{}).R||{};
+ const inCor=(pi,w=COR)=>xtOf(pi)<=w||pathXt(pi)<=w||conn.has(pi)||!!FL0[N.P[pi][0]],QCOR=60;
+ const addFix=(pi,tag,cls='')=>{if(pi==null||pi===pos.pi||usedPi.has(pi))return;if(tag!=='flight plan'&&!inCor(pi,cls==='st'?30:COR))return;if(toD(N.P[pi][1],N.P[pi][2])>=here+(st.R.length?25:60))return;const k='f'+pi,d=dpt(pi);const p=N.P[pi];const o=items.get(k);
+  const tags=new Set(o?o.tags:[]);if(p[3]==='N')tags.add('VOR');if(tag)tags.add(tag);if(fl(p[0]))tags.add('flight plan');
+  const c=cls||(o&&o.cls)||'';items.set(k,{d,tags:[...tags],cls:c,html:()=>fixBtn(pi,Math.round(d)+' nm'+([...tags].length?' · '+[...tags].join(' · '):''),c)})};
+ const addTag=(k,d,html)=>{const o=items.get(k);if(!o||d<o.d)items.set(k,{d,html:()=>html})};
+ // SIDs at start
+ const sids=st.R.length?[]:Object.keys(N.D).filter(n=>N.D[n].a.includes(lid(trip.from)));
+ // arrivals that start here
+ if(pos.pi>=0)starsFrom(pos.id).forEach(([n,w])=>addTag('a'+n,0,tagBtn('star',n,'0 nm · arrival · '+w,'st')));
+ // airways: distance to where you'd join
+ let aws=pos.pi>=0&&(onAw[pos.pi]||[]).length?onAw[pos.pi]:Object.keys(N.AW).filter(a=>N.AW[a].some(pi=>{const p=N.P[pi];return nm(p[1],p[2],pos.la,pos.lo)<35}));
+ const lastAw=[...st.R].reverse().find(t=>t.k==='awy');
+ aws.filter(a=>!(lastAw&&lastAw.v===a&&pos.pi>=0)).forEach(a=>{const e=entryIdx(a,pos),ep=N.AW[a][e],d=ep===pos.pi?0:dpt(ep);
+  if(d>0&&toD(N.P[ep][1],N.P[ep][2])>=here)return;
+  if(d>0&&!inCor(ep))return;
+  addTag('w'+a,d,tagBtn('awy',a,`${Math.round(d)} nm · ${lowAw(a)?'victor/T airway':'jet/Q route'}${ep===pos.pi?'':' · join at '+N.P[ep][0]}${fl(a)?' · flight plan':''}`,'aw',`data-e="${e}"`))});
+ // resolve a route word into a list item; returns its key
+ const resolveTok=(v,tag)=>{
+  if(N.AW[v]){const e=entryIdx(v,pos),ep=N.AW[v][e],d=ep===pos.pi?0:dpt(ep);addTag('w'+v,d,tagBtn('awy',v,`${Math.round(d)} nm · ${tag}`,'aw',`data-e="${e}"`));return 'w'+v}
+  if(N.S[v]){addTag('a'+v,0,tagBtn('star',v,tag,'st'));return 'a'+v}
+  if(N.D[v]){addTag('s'+v,0,tagBtn('sid',v,tag,'st'));return 's'+v}
+  let bi=-1,bd=1e9;N.P.forEach((p,i)=>{if(p[0]===v){const d=nm(p[1],p[2],pos.la,pos.lo);if(d<bd){bd=d;bi=i}}});if(bi<0&&rdx(v))bi=rdPoint(v,pos);if(bi<0&&apt(v))bi=aptPoint(v);
+  if(bi>=0){if(bi===pos.pi||usedPi.has(bi))return null;const k='f'+bi,d=dpt(bi);const o=items.get(k);const tags=new Set(o?o.tags:[]);tags.add(tag);if(N.P[bi][3]==='N')tags.add('VOR');
+   items.set(k,{d,tags:[...tags],html:()=>fixBtn(bi,Math.round(d)+' nm · '+[...tags].join(' · '),o&&o.cls||'')});return k}
+  addTag('t'+v,0,tagBtn('txt',v,tag,''));return 't'+v};
+ const nextIn=(route)=>{const F=route.filter(x=>x!==trip.from&&x!==trip.to&&x!==lid(trip.from)&&x!==lid(trip.to)&&x!=='DCT');
+  const used=st.R.map(t=>t.v);let k=-1;for(let j=F.length-1;j>=0;j--)if(used.includes(F[j])||F[j]===pos.id){k=j;break}
+  if(k<0&&st.R.some(t=>t.k!=='txt'))return [];return F.slice(k+1,k+3)};
+ const likely=[];const like=k=>{if(k&&!likely.includes(k))likely.push(k)};
+ const depVor=[];if(!st.R.length)N.P.forEach((p,i)=>{if(p[3]==='N'&&dpt(i)<=25)depVor.push([i,dpt(i)])});
+ if(trip.filed.length)nextIn(trip.filed).forEach((v,i)=>{const k=resolveTok(v,'flight plan');if(i===0)like(k);else likely.push('~'+k)});
+ pfrList().filter(([dd,r])=>r[0]===lid(trip.from)).forEach(([dd,r])=>{const nx=nextIn(r[6].split(/\s+/));if(nx[0])like(resolveTok(nx[0],'FAA preferred'))});
+ // departure area, any direction
+ if(!st.R.length||st.R.every(t=>t.k==='txt')){
+  const near=[];N.P.forEach((p,i)=>{if(p[3]==='I')return;const d=nm(pos.la,pos.lo,p[1],p[2]);const deg=(onAw[i]||[]).length;if(d<100&&(p[3]==='N'||deg||d<20))near.push([i,d-Math.min(deg,4)*12-(p[3]==='N'?10:0)])});
+  near.sort((a,b)=>a[1]-b[1]).slice(0,26).forEach(([i])=>addFix(i));
+  const Lp=lid(trip.from);Object.entries(N.D).filter(([n,x])=>x.a.includes(Lp)).forEach(([n,x])=>{x.b.forEach(pi=>addFix(pi,n));Object.values(x.t).forEach(pts=>pts.forEach(pi=>addFix(pi,n)))});
+ }
+ // fixes and VORs ahead
+ const cf=[],cv=[],cl=[];N.P.forEach((p,i)=>{if(i===pos.pi)return;const d=nm(pos.la,pos.lo,p[1],p[2]);if(d<4||d>320)return;const lf=(here-toD(p[1],p[2]))/d;const deg=(onAw[i]||[]).length;
+  if(p[3]==='N'){if(lf>=0.35&&d<=260)cv.push([i,d*(1.7-lf)])}else if(deg&&lf>=0.45&&d<=300)cf.push([i,d*(1.7-lf)-Math.min(deg,3)*10]);
+  if(lf>=0.95&&d>=30&&(deg||p[3]==='N'))cl.push([i,d])});
+ cf.sort((a,b)=>a[1]-b[1]).slice(0,22).forEach(([i])=>addFix(i));
+ cv.sort((a,b)=>a[1]-b[1]).slice(0,14).forEach(([i])=>addFix(i));
+ cl.sort((a,b)=>a[1]-b[1]).slice(0,10).forEach(([i])=>addFix(i,'straight ahead'));
+ // any fix on or near the direct course, airway or not (RNAV fixes ATC clears you direct to)
+ const ux=(dest[0]-pos.la)*60,uy=(dest[1]-pos.lo)*60*Math.cos((dest[0]+pos.la)*Math.PI/360),L=Math.hypot(ux,uy)||1,lim=Math.min(12,Math.max(5,L*0.12));
+ const apf=/^(CF|FF|RW|FA)[A-Z0-9]{2,3}$/;const dl=[];N.P.forEach((p,i)=>{if(i===pos.pi||p[3]==='I'||apf.test(p[0]))return;const x=(p[1]-pos.la)*60,y=(p[2]-pos.lo)*60*Math.cos((p[1]+pos.la)*Math.PI/360);const al=(x*ux+y*uy)/L,xt=Math.abs(x*uy-y*ux)/L;if(al>2&&al<Math.min(L-1,250)&&xt<=lim)dl.push([i,al,xt])});
+ dl.sort((a,b)=>a[1]-b[1]).slice(0,25).forEach(([i])=>addFix(i,'on course'));
+ const dlk=dl.slice().sort((a,b)=>(a[1]+a[2]*4)-(b[1]+b[2]*4));
+ const fillDl=n=>dlk.slice(0,n).forEach(([i])=>{if(likely.length<6&&items.has('f'+i))like('f'+i)});
+ // arrival fixes ahead
+ const af=new Map();destStars().forEach(([n,s])=>{Object.values(s.t).forEach(pts=>pts.forEach(pi=>{if(!af.has(pi))af.set(pi,n)}));s.b.forEach(pi=>{if(!af.has(pi))af.set(pi,n)})});
+ const entry=new Set();destStars().forEach(([n,s])=>Object.values(s.t).forEach(pts=>pts[0]!=null&&entry.add(pts[0])));
+ [...af].filter(([pi])=>pi!==pos.pi).map(([pi,n])=>[pi,n,dpt(pi),toD(N.P[pi][1],N.P[pi][2])]).filter(x=>x[3]<here&&x[2]<400)
+  .sort((a,b)=>(a[2]-(entry.has(a[0])?150:0))-(b[2]-(entry.has(b[0])?150:0))).slice(0,12).forEach(([pi,n])=>addFix(pi,n,'st'));
+ // arrival starting here
+ [...items.keys()].filter(k=>k[0]==='a').forEach(like);
+ // one slot for the arrival entry fix with the least detour: "direct ESSIE, DUBLN1 arrival"
+ [...entry].filter(pi=>pi!==pos.pi&&!usedPi.has(pi)).map(pi=>[pi,dpt(pi)+toD(N.P[pi][1],N.P[pi][2])-here,dpt(pi)]).filter(x=>x[1]<40&&x[2]<300&&toD(N.P[x[0]][1],N.P[x[0]][2])<here)
+  .sort((a,b)=>a[1]-b[1]).slice(0,1).forEach(([pi])=>{if(!items.has('f'+pi))addFix(pi,af.get(pi)||'arrival','st');like('f'+pi)});
+ // approach fixes (IAF/IF) within 20 nm of the destination, when it's within 80 nm
+ if(here<=80)N.P.forEach((p,i)=>{if(p[3]==='I'&&toD(p[1],p[2])<=20)addFix(i,'approach fix')});
+ // ranked candidates: add the best 40 to More, then fill the top 6 in ranked order
+ const RANK=rankCands(pos,dest,here,!st.R.length||st.R.every(t=>t.k==='txt'),lastAw&&lastAw.v);
+ RANK.slice(0,40).forEach(({k})=>{if(items.has(k))return;if(k[0]==='f')addFix(+k.slice(1),'');else resolveTok(k.slice(1),'airway')});
+ // second flight-plan item if room
+ likely.filter(k=>k&&k[0]==='~').forEach(k=>{const kk=k.slice(1);likely.splice(likely.indexOf(k),1);if(likely.length<6)like(kk)});
+ for(const {k} of RANK){if(likely.filter(x=>x&&x[0]!=='~').length>=6)break;if(items.has(k))like(k)}
+ const kOk=k=>!qk||(qk==='fix'?(k[0]==='f'||k[0]==='t'):k[0]!=='f');
+ const list=[...items.entries()].filter(([k])=>kOk(k)).map(([k,x])=>x).sort((a,b)=>a.d-b.d);
+ const topK=likely.filter(k=>k&&items.has(k)&&kOk(k)).slice(0,6);
+ if(qk)[...items.entries()].filter(([k])=>kOk(k)&&!topK.includes(k)).sort((a,b)=>a[1].d-b[1].d).forEach(([k])=>{if(topK.length<6)topK.push(k)});
+ const top=topK.map(k=>items.get(k)).sort((a,b)=>a.d-b.d);
+ if(qf){
+  const FL=(USE[trip.from]||{}).R||{},C=new Map(),qm0=n=>n.startsWith(qf),loop=lid(trip.from)===lid(trip.to);
+  const addC=(name,key,html)=>{const o=C.get(name);if(!o||key<o.key)C.set(name,{key,html})};
+  if(qk!=='awy')N.P.forEach((p,i)=>{if((p[3]==='I'&&here>80)||i===pos.pi||usedPi.has(i)||!qm(p[0]))return;const d=dpt(i),n=p[0];
+   const near=d<200&&(loop||toD(p[1],p[2])<here+25),always=(isFiled(n)||FL[n]||conn.has(i))&&d<400;if(!near&&!always)return;
+   let k=d+Math.min(pathXt(i),xtOf(i))*1.5;if(isFiled(n))k-=1000;else if(FL[n])k-=500;else if(conn.has(i))k-=200;if(!qm0(n))k+=150;
+   const tg=[];if(p[3]==='N')tg.push('VOR');if(isFiled(n))tg.push('flight plan');else if(FL[n])tg.push('flown before');if(conn.has(i)&&!isFiled(n))tg.push('on airway');if(af.has(i))tg.push(af.get(i));
+   addC(n,k,fixBtn(i,Math.round(d)+' nm'+(tg.length?' · '+tg.join(' · '):''),af.has(i)?'st':''))});
+  if(qk!=='fix'){Object.keys(N.AW).filter(a=>a.startsWith(qf)).forEach(a=>{const e=entryIdx(a,pos),ep=N.AW[a][e],d=ep===pos.pi?0:dpt(ep);
+    if(d>150||(d>0&&toD(N.P[ep][1],N.P[ep][2])>=here+10))return;
+    addC(a,(isFiled(a)?-1000:0)+d+(d?Math.min(pathXt(ep),xtOf(ep)):0),tagBtn('awy',a,`${Math.round(d)} nm · ${lowAw(a)?'victor/T airway':'jet/Q route'}${d?' · join at '+N.P[ep][0]:''}${isFiled(a)?' · flight plan':''}`,'aw',`data-e="${e}"`))});
+   destStars().filter(([n])=>n.startsWith(qf)).forEach(([n])=>addC(n,isFiled(n)?-1000:40,tagBtn('star',n,'arrival','st')));
+   sids.filter(n=>n.startsWith(qf)).forEach(n=>addC(n,-50,tagBtn('sid',n,'departure procedure','st')))}
+  if(qk!=='awy'&&qf.length>=2)for(const k in N.A){const lb=aptLbl(k);if(!(lb.startsWith(qf)||k.startsWith(qf))||k===lid(trip.to)||k===lid(trip.from))continue;const a=N.A[k],d=nm(a[0],a[1],pos.la,pos.lo);if(d>200||(!loop&&toD(a[0],a[1])>=here+25))continue;
+   addC(lb,d+40+(lb.startsWith(qf)?0:150),`<button class="b" data-a="apt" data-v="${esc(lb)}">${esc(lb)}<small>${Math.round(d)} nm · airport · ${esc(a[2])}</small></button>`)}
+  if(trip.to&&(trip.to.startsWith(qf)||lid(trip.to).startsWith(qf)))addC(trip.to,Math.min(here,25),`<button class="b st" data-a="dst" data-v="${esc(trip.to)}">${esc(trip.to)}<small>destination · ${Math.round(here)} nm</small></button>`);
+  const all=[...C.values()].sort((a,b)=>a.key-b.key);
+  if(all.length){h+=`<div class="grp">Starting with ${esc(qf)}, best first</div><div class="pad lik">${all.slice(0,8).map(x=>x.html).join('')}</div>`;
+   if(all.length>8)h+=`<div class="pad" style="margin-top:8px">${all.slice(8,40).map(x=>x.html).join('')}</div>`}
+  else{const any=[];N.P.forEach((p,i)=>{if(p[3]!=='I'&&qm(p[0]))any.push([i,dpt(i)])});any.sort((a,b)=>a[1]-b[1]);const sn=new Set(),out=[];
+   for(const [i,d] of any){if(sn.has(N.P[i][0]))continue;sn.add(N.P[i][0]);out.push(fixBtn(i,Math.round(d)+' nm'));if(out.length>=8)break}
+   h+=`<div class="grp">Nothing nearby starts with ${esc(qf)}. Nearest anywhere:</div><div class="pad lik">${out.join('')||'<span class="sub">No match in the data.</span>'}</div>`}
+  return h}
+ if(sids.length&&qk!=='fix')h+=`<div class="grp">Departure procedures (SIDs) at ${esc(trip.from)}</div><div class="pad lik">${sids.map(n=>tagBtn('sid',n,'departure procedure','st')).join('')}</div>`;
+ const lastT=st.R[st.R.length-1],NX={'radar vectors':['direct','then as filed'],'fly runway heading':['radar vectors','direct'],'fly heading ___':['radar vectors','direct']},nx=lastT&&lastT.k==='txt'&&NX[lastT.v.toLowerCase()];
+ if(nx)h+=`<div class="grp">Usually next</div><div class="pad lik">${nx.map(p=>`<button class="b" data-a="txt" data-v="${p}">${p}</button>`).join('')}</div>`;
+ if(qk==='awy')h+=`<div class="grp">Likely airways from ${esc(pos.id)}</div><div class="pad lik">${top.map(x=>x.html()).join('')||'<span class="sub">No airways nearby. Open More.</span>'}</div>`;
+ else h+=`<p class="sub" style="margin:6px 0 0">Type the first letter of the next waypoint.</p>`;
+ h+=`<details class="more"${moreOpen?' open':''}><summary>More: all ${list.length} ${qk==='fix'?'waypoints':qk==='awy'?'airways':'waypoints &amp; airways'} ahead, by distance</summary><div class="pad" style="margin-top:8px">${list.map(x=>x.html()).join('')}</div></details>`;
+ h+=`<div class="grp">Phrases</div><div class="pad">${PH.map(p=>tagBtn('txt',p,'')).join('')}</div>`;
+ const ds=destStars();
+ if(ds.length)h+=`<div class="grp">All ${esc(trip.to)} arrivals</div><div class="pad">${ds.map(([n,s])=>tagBtn('star',n,s.r?'RNAV':'','st')).join('')}</div>`;
+ return h;
+}
+const btn=(t,act,sel,sub)=>`<button class="b${sel?' on':''}" data-a="${act}" data-v="${esc(t)}">${esc(t)}${sub?`<small>${esc(sub)}</small>`:''}</button>`;
+function render(){
+ const d=apt(trip.to);
+ $('ttl').textContent=`${trip.from||'????'} → ${trip.to||'????'} clearance pad`;
+ $('padC').innerHTML=(trip.to?btn(trip.to,'C',st.C===trip.to,d?d[2]:''):'')+(st.C&&st.C!==trip.to?btn(st.C,'C',true,'clearance limit'):'');
+ renderPfr();
+ $('quick').innerHTML=`<button class="b" data-a="back"${st.R.length?'':' disabled style="opacity:.4"'}>&#9664; Back</button><button class="b" data-a="txt" data-v="direct">Direct to</button><button class="b" data-a="txt" data-v="then as filed">Then as filed</button><button class="b" data-a="txt" data-v="radar vectors">Radar vectors</button>${trip.filed.length>2&&N?'<button class="b fl" data-a="filedall">Whole filed route<small>one tap</small></button>':''}${trip.to?`<button class="b st" data-a="dst" data-v="${esc(trip.to)}">${esc(trip.to)}<small>destination</small></button>`:''}`;
+ $('routePads').innerHTML=N?routePads():'<p class="sub">Loading FAA airway data…</p>';
+ const U=USE[trip.from]||{},usual=k=>{const o=U[k]||{};let b='',n=1;for(const [v,c] of Object.entries(o))if(c>n){n=c;b=v}return b};
+ const ua=usual('A'),ux=usual('X');
+ $('padA').innerHTML=A.map(t=>btn(t,'A',st.A===t,t===ua?'usual':'')).join('')+(st.A&&!A.includes(st.A)?btn(st.A,'A',true):'');
+ $('padX').innerHTML=X.map(t=>btn(t,'X',st.X===t,t===ux?'usual':'')).join('')+(st.X&&!X.includes(st.X)?btn(st.X,'X',true):'');
+ const F=[...(FPRE[trip.from]||[])];((FQ&&FQ[lid(trip.from)])||[]).forEach(([f,t,l])=>{if(!F.some(x=>x[0]===f))F.push([f,l])});const uf0=0,uf=Object.entries(U.F||{}).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(f=>!F.some(x=>x[0]===f)).slice(0,3),ufu=usual('F');
+ $('padF').innerHTML=F.map(([f,n])=>btn(f,'F',st.F===f,f===ufu?n+' · usual':n)).join('')+uf.map(f=>btn(f,'F',st.F===f,f===ufu?'usual':'used before')).join('')+(st.F&&!F.some(f=>f[0]===st.F)&&!uf.includes(st.F)?btn(st.F,'F',true):'');
+ $('padV').innerHTML=V.map(t=>btn(t,'V',st.V.includes(t))).join('');
+ $('sq').textContent=(st.T+'____').slice(0,4).split('').join(' ');
+ const q=s=>`<span class="q">${s}</span>`;
+ const voidTxt=st.V.map(v=>v.startsWith('Clearance void')?(st.vt?`void if not off by ${esc(st.vt)}Z`:''):esc(v.toLowerCase())).filter(Boolean).join(', ');
+ const cs=TAIL?esc(TAIL)+' ':'';
+ const rows=[['C',st.C?`${cs}cleared to ${esc(st.C)}`:'',q(`${cs}cleared to …`)],
+  ['R',st.R.length?st.R.map(t=>(t.k==='txt'||t.k==='dst'||!trip.filed.length||isFiled(t.v)||isFiled(lid(t.v)))?esc(t.v):`<span class="chg">${esc(t.v)}</span>`).join(' '):'',q('route …')],
+  ['A',st.A?`climb maintain ${esc(st.A)}`+(st.X?`, expect ${esc(st.X)} one-zero minutes after`:''):'',q('altitude …')],
+  ['F',st.F?`departure ${esc(st.F)}`:'',q('frequency …')],
+  ['T',st.T?`squawk ${esc(st.T)}`+(voidTxt?', '+voidTxt:''):'',q('squawk …')]];
+ const now=(rows.find(r=>!r[1])||[])[0];
+ const allDone=rows.every(r=>r[1])&&st.T.length===4;ALLDONE=allDone;ROWS=rows;
+ const kpOn=!!(N&&cur==='R'&&!kpHide&&!where().done);$('kp').classList.toggle('on',kpOn);document.body.classList.toggle('kpon',kpOn);document.body.classList.toggle('typing',!!qf&&kpOn);
+ const foc=allDone?null:(cur&&rows.find(r=>r[0]===cur))||rows.find(r=>!r[1]);
+ if(foc){let fv=foc[1]||foc[2];
+  $('rb').innerHTML=`<div class="fz" data-go="s${foc[0]}"><b>${foc[0]}</b><span>${fv}</span></div><div class="chips">${rows.map(([L,v])=>`<span class="ch${v?' ok':''}${L===foc[0]?' cur':''}" data-go="s${L}" data-pick="${L}">${L}</span>`).join('')}<span class="ch all" data-rb="1" role="button">CRAFT</span></div>`;
+  // route: show every item, shrinking the type to fit about 3 lines
+  if(foc[0]==='R'&&st.R.length){const z=$('rb').querySelector('.fz'),sp=z.querySelector('span');const kp=document.body.classList.contains('kpon'),ln=kp?2:3;let fs=kp?26:34;z.style.fontSize=fs+'px';
+   while(fs>14&&sp.offsetHeight>fs*1.15*ln+4){fs-=2;z.style.fontSize=fs+'px'}}
+ }
+ else $('rb').innerHTML=rows.map(([L,v,ph])=>`<div class="cr${v?' ok':''}${L===now?' now':''}" data-go="s${L}"><b>${L}</b><span>${v||ph}</span></div>`).join('')+`<div class="chips"><span class="ch all" data-rb="1" role="button">CRAFT · read back</span></div>`;
+ const tmp=document.createElement('div');tmp.innerHTML=rows.filter(r=>r[1]).map(r=>r[1]).join(', ');rbPlain=tmp.textContent;
+ if(allDone&&!rbAuto){rbAuto=true;setTimeout(()=>{saveClr();openRB()},250)}else if(!allDone)rbAuto=false;
+ renderSaved();
+ ls.set('ifrpad-cur',{v:SAVEV,st,cur});vcTick();
+}
+function openRB(){const ch=ROWS.some(r=>/class="chg"/.test(r[1]));$('rbmBody').innerHTML=`<p class="hint">Tap each line as you read it back.${ch?' Amber = not in your filed route.':''}</p>`+ROWS.map(([L,v,ph])=>`<div class="ln${TICK.has(L)?' tk':''}" data-tick="${L}"><b>${TICK.has(L)?'✓':L}</b><span>${v||ph}</span></div>`).join('');$('rbm').classList.add('on');try{document.activeElement.blur()}catch(e){}}
+function saveClr(){if(!rbPlain)return;const L=ls.get('ifrpad-saved',[]);if(L[0]&&L[0].txt===rbPlain)return;L.unshift({t:Date.now(),from:trip.from,to:trip.to,filed:trip.filed,st:JSON.stringify(st),txt:rbPlain});ls.set('ifrpad-saved',L.slice(0,20));renderSaved()}
+function renderSaved(){const L=ls.get('ifrpad-saved',[]);$('savedList').innerHTML=L.length?L.map((x,i)=>`<button class="b" data-load="${i}" style="display:block;width:100%;text-align:left;margin-top:6px">${esc(x.from)} → ${esc(x.to)}<small>${esc(new Date(x.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(x.txt)}</small></button>`).join(''):'<p class="sub">Finished clearances are saved here automatically. Tap one to load it.</p>'}
+function goSec(id){const el=$(id);if(!el)return;const h=document.querySelector('.strip').offsetHeight;window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-h-10,behavior:'smooth'})}
+function loadFiled(){const skip=[trip.from,trip.to,lid(trip.from),lid(trip.to),'DCT'];
+ for(const v of trip.filed.filter(x=>!skip.includes(x))){const {pos}=where();
+  if(N.AW[v])st.R.push({k:'awy',v,e:entryIdx(v,pos)});else if(N.S[v])st.R.push({k:'star',v});else if(N.D[v])st.R.push({k:'sid',v});
+  else{let bi=-1,bd=1e9;N.P.forEach((p,i)=>{if(p[0]===v){const d=nm(p[1],p[2],pos.la,pos.lo);if(d<bd){bd=d;bi=i}}});st.R.push(bi>=0?{k:'fix',pi:bi,v}:{k:'txt',v})}}
+ if(!where().done)st.R.push({k:'dst',v:trip.to})}
+const USE=ls.get('ifrpad-use',{});
+const bump=(k,v)=>{if(!v||!trip.from)return;const a=USE[trip.from]=USE[trip.from]||{},o=a[k]=a[k]||{};o[v]=(o[v]||0)+1;ls.set('ifrpad-use',USE)};
+$('keys').innerHTML=[1,2,3,4,5,6,7,0,'⌫'].map(k=>`<button class="b big" data-a="T" data-v="${k}">${k}</button>`).join('');
+document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('more'))moreOpen=e.target.open},true);
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-a]');if(b&&['fix','apt','awy','star','sid','txt','dst','back','filedall'].includes(b.dataset.a)){moreOpen=false;kpHide=false;qf='';$('qf').value=''}if(!b)return;const a=b.dataset.a,v=b.dataset.v;push();
+ if(a==='fix'){st.R.push({k:'fix',pi:+b.dataset.pi,v:N.P[+b.dataset.pi][0]});bump('R',N.P[+b.dataset.pi][0])}
+ else if(a==='apt'){const pi=aptPoint(v);if(pi>=0){st.R.push({k:'fix',pi,v:N.P[pi][0]});bump('R',N.P[pi][0])}else st.R.push({k:'txt',v})}
+ else if(a==='awy')st.R.push({k:'awy',v,e:+b.dataset.e});
+ else if(a==='star'||a==='sid'||a==='txt'||a==='dst')st.R.push({k:a,v});
+ else if(a==='back'){if(st.R.length)st.R.pop();else hist.pop()}
+ else if(a==='filedall')loadFiled();
+ else if(a==='pfr'){hist.pop();trip.filed=v.split(/\s+/);ls.set('ifrpad-trip2',trip);$('filed').value=v}
+ else if(a==='alt'){hist.pop();alt=v;ls.set('ifrpad-alt',v)}
+ else if(a==='C')st.C=st.C===v?'':v;
+ else if(a==='A'){st.A=st.A===v?'':v;bump('A',st.A)}
+ else if(a==='X'){st.X=st.X===v?'':v;bump('X',st.X)}
+ else if(a==='F'){st.F=st.F===v?'':v;bump('F',st.F)}
+ else if(a==='V')st.V=st.V.includes(v)?st.V.filter(x=>x!==v):[...st.V,v];
+ else if(a==='T'){if(v==='⌫')st.T=st.T.slice(0,-1);else if(st.T.length<4)st.T+=v}
+ else hist.pop();
+ const SEC={filedall:'R',back:'R',C:'C',fix:'R',apt:'R',awy:'R',star:'R',sid:'R',txt:'R',dst:'R',A:'A',X:'A',F:'F',T:'T',V:'T'};if(SEC[a])cur=SEC[a];
+ render();
+ if(['fix','apt','awy','star','sid'].includes(a))try{$('here').scrollIntoView({block:'nearest'})}catch(e){}
+ if(['fix','apt','awy','star','sid','txt','dst','back','filedall'].includes(a))qFocus();
+ // move on to the next part
+ const NEXT={C:'sR',X:'sF',F:'sT'};if(!ALLDONE&&NEXT[a]&&b.classList.contains('on')===false&&st[a])setTimeout(()=>goSec(NEXT[a]),60);
+ if(a==='A'&&st.A&&!ALLDONE)setTimeout(()=>goSec('sA'),60);
+});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-load]');if(!b)return;const x=ls.get('ifrpad-saved',[])[+b.dataset.load];if(!x)return;
+ push();trip.from=x.from;trip.to=x.to;trip.filed=x.filed||[];ls.set('ifrpad-trip2',trip);$('from').value=trip.from;$('to').value=trip.to;$('filed').value=trip.filed.join(' ');
+ Object.assign(st,JSON.parse(x.st));rbAuto=true;cur='';tripNote();render();window.scrollTo({top:0,behavior:'smooth'})});
+$('rbOpen').onclick=openRB;
+// flash a pressed button black, even when the list redraws under it
+document.addEventListener('click',e=>{const b=e.target.closest('.b,.ch');if(!b)return;
+ const q=v=>String(v).replace(/["\\]/g,'\\$&'),sel=b.id?`[id="${q(b.id)}"]`:['a','v','pi','k','e','pick','rb','load'].filter(k=>b.dataset[k]!=null).map(k=>`[data-${k}="${q(b.dataset[k])}"]`).join('');
+ const fl=el=>{if(!el)return;el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),280)};
+ fl(b);if(sel)setTimeout(()=>{const n=document.querySelector(sel);if(n&&n!==b)fl(n)},0)},true);
+// the cleared route as ForeFlight route text: KPCW FBC FWA V38 ... KMDW (phrases dropped, "as filed" filled in)
+function ffRoute(){const skip=[trip.from,trip.to,lid(trip.from),lid(trip.to),'DCT'],fl=trip.filed.filter(x=>!skip.includes(x)),out=[trip.from];
+ for(const t of st.R){if(t.k==='dst')continue;if(t.k==='txt'){if(/as filed/i.test(t.v)){const k=out.length>1?fl.lastIndexOf(out[out.length-1]):-1;fl.slice(k+1).forEach(x=>out.push(x))}continue}out.push(t.v)}
+ out.push(trip.to);return out.filter((x,i)=>x&&x!==out[i-1]).join(' ')}
+async function ffCopy(b){const t=ffRoute(),o=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied ✓'}catch(e){b.textContent='Copy blocked';$('voice').textContent=t}setTimeout(()=>b.textContent=o,2200)}
+$('ffCopy').onclick=e=>ffCopy(e.currentTarget);$('rbmFF').onclick=e=>ffCopy(e.currentTarget);
+$('rbmBody').addEventListener('click',e=>{const l=e.target.closest('[data-tick]');if(!l)return;const L=l.dataset.tick;TICK.has(L)?TICK.delete(L):TICK.add(L);openRB()});
+function vcTick(){const el=$('vc');if(!st.vt||!/^\d{4}$/.test(st.vt)){el.textContent='';el.className='';return}
+ const n=new Date(),now=n.getUTCHours()*60+n.getUTCMinutes()+n.getUTCSeconds()/60,t=+st.vt.slice(0,2)*60+ +st.vt.slice(2);let dd=t-now;if(dd<-720)dd+=1440;if(dd>720)dd-=1440;
+ if(dd<=0){el.textContent=`Void time ${st.vt}Z has passed: clearance void`;el.className='red'}else{const m=Math.ceil(dd);el.textContent=`Void ${st.vt}Z · ${m} min left`;el.className=m<=5?'amb':''}}
+setInterval(vcTick,15000);
+// FAA data cycle: 26 Nov 2026, good until 24 Dec 2026
+{const EXP=Date.UTC(2026,11,24),left=Math.ceil((EXP-Date.now())/864e5);
+ if(left<=0){$('exp').hidden=false;$('exp').textContent='FAA waypoint data expired 24 Dec 2026. Fixes and airways may be out of date: ask Claude to refresh it.'}
+ else if(left<=3){$('exp').hidden=false;$('exp').textContent=`FAA waypoint data expires in ${left} day${left>1?'s':''} (24 Dec 2026).`}}
+// other clearance limit: a fix or airport
+$('clim').addEventListener('input',()=>{const v=$('clim').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(!N||v.length<2){$('climS').innerHTML='';return}
+ const f=apt(trip.from)||[0,0],hits=[],seen=new Set();
+ Object.keys(N.A).filter(k=>('K'+k).startsWith(v)||k.startsWith(v)).slice(0,40).map(k=>[/^[A-Z]{3}$/.test(k)?'K'+k:k,nm(N.A[k][0],N.A[k][1],f[0],f[1]),N.A[k][2]]).sort((a,b)=>a[1]-b[1]).slice(0,4)
+  .forEach(([id,d,nmA])=>{seen.add(id);hits.push([d,btn(id,'C',st.C===id,`${Math.round(d)} nm · ${nmA}`)])});
+ const ps=[];N.P.forEach(p=>{if(p[3]!=='I'&&p[0].startsWith(v)&&!seen.has(p[0]))ps.push([p[0],nm(p[1],p[2],f[0],f[1])])});ps.sort((a,b)=>a[1]-b[1]);
+ for(const [id,d] of ps){if(seen.has(id))continue;seen.add(id);hits.push([d,btn(id,'C',st.C===id,Math.round(d)+' nm')]);if(hits.length>=12)break}
+ hits.sort((a,b)=>a[0]-b[0]);hits.splice(8);hits.forEach((x,i)=>hits[i]=x[1]);
+ $('climS').innerHTML=hits.join('')||'<span class="sub">No match.</span>'});
+document.addEventListener('click',e=>{if(e.target.closest('#climS [data-a]')){$('clim').value='';$('climS').innerHTML=''}});$('rbmClose').onclick=()=>$('rbm').classList.remove('on');
+$('rbmSave').onclick=()=>{saveClr();$('rbmSave').textContent='Saved';setTimeout(()=>$('rbmSave').textContent='Save',1500)};
+$('rbmCopy').onclick=async()=>{try{await navigator.clipboard.writeText(rbPlain);$('rbmCopy').textContent='Copied'}catch(e){$('rbmCopy').textContent='Copy blocked'}setTimeout(()=>$('rbmCopy').textContent='Copy',1500)};
+// display prefs
+const PR={};
+const applyPr=()=>{if(PR.night)document.documentElement.dataset.theme='night';else delete document.documentElement.dataset.theme;document.body.classList.toggle('glove',!!PR.glove);
+ $('pNight').classList.toggle('on',!!PR.night);$('pGlove').classList.toggle('on',!!PR.glove);ls.set('ifrpad-prefs',PR)};
+$('pNight').onclick=()=>{PR.night=!PR.night;applyPr()};$('pGlove').onclick=()=>{PR.glove=!PR.glove;applyPr()};applyPr();
+// route import (ForeFlight / Garmin text)
+function extractRoute(text){const T=String(text).toUpperCase().replace(/[^A-Z0-9\s\/.]/g,' ').split(/[\s.]+/).map(x=>x.split('/')[0]).filter(x=>x&&x!=='DCT');
+ if(!N)return T;const isA=x=>/^K[A-Z0-9]{3}$/.test(x)&&apt(x);let i=T.findIndex(isA),j=-1;for(let k=T.length-1;k>i;k--)if(isA(T[k])){j=k;break}
+ return i>=0&&j>i?T.slice(i,j+1):T}
+$('pasteRoute').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)return;$('filed').value=extractRoute(t).join(' ');$('filed').dispatchEvent(new Event('change'))}catch(e){$('tripNote').textContent='Clipboard blocked here: long-press the route box and choose Paste.'}};
+// voice
+const PHO={alpha:'A',alfa:'A',bravo:'B',charlie:'C',delta:'D',echo:'E',foxtrot:'F',golf:'G',hotel:'H',india:'I',juliet:'J',juliett:'J',kilo:'K',lima:'L',mike:'M',november:'N',oscar:'O',papa:'P',quebec:'Q',romeo:'R',sierra:'S',tango:'T',uniform:'U',victor:'V',whiskey:'W',xray:'X',yankee:'Y',zulu:'Z',zero:'0',one:'1',two:'2',three:'3',tree:'3',four:'4',five:'5',fife:'5',six:'6',seven:'7',eight:'8',nine:'9',niner:'9'};
+const STOP=new Set('and then the to via cleared airport climb maintain expect after departure minutes ten squawk contact frequency on of a an at is for heading runway fly'.split(' '));
+function parseSpeech(raw){
+ let s=' '+raw.toLowerCase().replace(/x-ray/g,'xray').replace(/[,?!;:]/g,' ').split(/\s+/).filter(Boolean).map(x=>PHO[x]||x).join(' ')+' ';
+ for(let k=0;k<6;k++)s=s.replace(/(\d)\s+(?=\d)/g,'$1').replace(/(\d)\s*(?:point|decimal|\.)\s*(?=\d)/g,'$1.');
+ for(let k=0;k<6;k++)s=s.replace(/\b([A-Z])\s+(?=[A-Z]\b)/g,'$1');
+ s=s.replace(/\b([VTJQ])\s*(\d{1,3})\b/g,'$1$2');
+ const got=[];let m;
+ if(/cleared to/.test(s)&&trip.to){st.C=trip.to;got.push('C')}
+ m=s.match(/squawk\D*?\b([0-7]{4})\b/);if(m){st.T=m[1];got.push('T')}
+ m=s.match(/(?:climb|maintain)[a-z ]*?\b(\d{1,2})\s*thousand(?:\s*(\d)\s*hundred)?/);if(m){st.A=String(+m[1]*1000+(m[2]?+m[2]*100:0));got.push('A')}else{m=s.match(/(?:climb|maintain)[a-z ]*?\b(\d{4,5})\b/);if(m){st.A=m[1];got.push('A')}}
+ m=s.match(/expect\s+(?:flight level\s+(\d{2,3}))?/);if(m&&m[1]){st.X='FL'+m[1];got.push('A')}else{m=s.match(/expect[a-z ]*?\b(\d{1,2})\s*thousand/)||s.match(/expect[a-z ]*?\b(\d{4,5})\b/);if(m){st.X=m[0].includes('thousand')?String(+m[1]*1000):m[1]}}
+ m=s.match(/\b(1[1-3]\d\.\d{1,3})\b/);if(m){st.F=m[1];got.push('F')}
+ let seg=s.split(/\b(?:climb|maintain|expect|departure frequency|squawk|contact)\b/)[0];
+ seg=seg.replace(/^.*?cleared to\s+/,'').replace(/^(?:the\s+)?[a-z ]*?(?:airport|via)\s+/,'').replace(/^via\s+/,'');
+ const toks=seg.match(/radar vectors|fly runway heading|runway heading|then as filed|as filed|direct|[A-Za-z0-9]+/g)||[];let nr=0;
+ for(const t of toks){const lt=t.toLowerCase(),U=t.toUpperCase(),{pos}=where();if(!pos)break;
+  if(['radar vectors','fly runway heading','runway heading','then as filed','as filed','direct'].includes(lt)){st.R.push({k:'txt',v:lt==='runway heading'?'fly runway heading':lt});nr++;continue}
+  if(U===trip.to||U===lid(trip.to)){st.R.push({k:'dst',v:trip.to});nr++;continue}
+  if(/\d/.test(U)&&N.AW[U]){st.R.push({k:'awy',v:U,e:entryIdx(U,pos)});nr++;continue}
+  if(N.S[U]){st.R.push({k:'star',v:U});nr++;continue}
+  if(STOP.has(lt)||U.length<3)continue;
+  let bi=-1,bd=400;N.P.forEach((p,i)=>{if(p[0]===U&&p[3]!=='I'){const d=nm(p[1],p[2],pos.la,pos.lo);if(d<bd){bd=d;bi=i}}});
+  if(bi<0&&U.length>=4){const sk=skel(U);bd=250;N.P.forEach((p,i)=>{if(p[3]!=='I'&&p[0][0]===U[0]&&skel(p[0])===sk){const d=nm(p[1],p[2],pos.la,pos.lo);if(d<bd){bd=d;bi=i}}})}
+  if(bi>=0){st.R.push({k:'fix',pi:bi,v:N.P[bi][0]});nr++}}
+ if(nr)got.push('R');return got}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,heard='';
+$('mic').onclick=()=>{
+ if(!SR){$('voice').innerHTML='Voice needs speech recognition, which this browser doesn\'t offer here. Try opening the pad in Safari or Chrome.';return}
+ if(rec){rec.stop();return}
+ heard='';rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
+ rec.onresult=e=>{let fin='',tmp='';for(const r of e.results)(r.isFinal?(fin+=r[0].transcript+' '):(tmp+=r[0].transcript));heard=fin;$('voice').innerHTML='Listening: <b>'+esc(fin+tmp)+'</b>'};
+ rec.onerror=e=>{$('voice').textContent='Voice stopped: '+(e.error==='not-allowed'?'microphone permission was refused.':e.error)};
+ rec.onend=()=>{rec=null;$('mic').classList.remove('rec');$('mic').innerHTML='&#127908;';
+  if(heard.trim()&&N){push();const g=parseSpeech(heard);if(!g.length)hist.pop();cur='';render();
+   $('voice').innerHTML=`Heard: <b>${esc(heard.trim())}</b><br>${g.length?'Filled '+[...new Set(g)].join(', ')+'. Check every item; Undo takes it all back.':'Couldn\'t pick out clearance items. Tap them in instead.'}`}};
+ try{rec.start();$('mic').classList.add('rec');$('mic').textContent='■ Stop';$('voice').textContent='Listening…'}catch(e){rec=null;$('voice').textContent='Could not start the microphone here.'}};
+function qFocus(){if(cur!=='R'||!N)return;if(where().done){try{$('qf').blur()}catch(e){}return}try{$('qf').focus({preventScroll:true})}catch(e){}}
+// on-screen letter keypad: small, so the waypoint list stays visible
+$('kp').innerHTML=[['dg','1234567890'],['','QWERTYUIOP'],['','ASDFGHJKL'],['','ZXCVBNM⌫']].map(([c,r])=>`<div class="kr ${c}">${[...r].map(k=>`<button class="b" data-k="${k}">${k}</button>`).join('')}</div>`).join('')
+ +`<div class="kr"><button class="b w" data-k="hide">Hide ⌄</button><button class="b w" data-k="clr">Clear</button><button class="b w" data-k="go" style="flex:2.4 1 0">Pick first ↵</button></div>`;
+const keepHere=()=>{const h=document.querySelector('.strip').offsetHeight,el=$('qf');window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-h-6})};
+$('kp').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
+ if(k==='hide'){kpHide=true;render();return}
+ if(k==='go'){const f=(document.querySelector('#routePads .lik [data-a]')||(qf&&document.querySelector('#routePads [data-a]')));if(f)f.click();return}
+ if(k==='clr')qf='';else if(k==='⌫')qf=qf.slice(0,-1);else if(qf.length<6)qf+=k;
+ $('qf').value=qf;render();keepHere()});
+$('qf').addEventListener('focus',()=>{if(kpHide||cur!=='R'){kpHide=false;cur='R';render()}});
+$('qf').addEventListener('input',()=>{qf=$('qf').value.toUpperCase().replace(/[^A-Z0-9]/g,'');render()});
+$('qf').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=(document.querySelector('#routePads .lik [data-a]')||(qf&&document.querySelector('#routePads [data-a]')));if(b)b.click()}else if(e.key==='Escape'){$('qf').value='';qf='';render()}});
+const setQk=v=>{qk=qk===v?'':v;$('qkF').classList.toggle('on',qk==='fix');$('qkA').classList.toggle('on',qk==='awy');$('qkF').setAttribute('aria-pressed',qk==='fix');$('qkA').setAttribute('aria-pressed',qk==='awy');cur='R';render();qFocus()};
+$('qkF').onclick=()=>setQk('fix');$('qkA').onclick=()=>setQk('awy');
+$('undo').onclick=()=>{const h=hist.pop();if(h){const o=JSON.parse(h);if(o._to!==undefined){trip.to=o._to;$('to').value=o._to;ls.set('ifrpad-trip2',trip);delete o._to}Object.assign(st,o)}render();qFocus()};
+$('clear').onclick=()=>{hist.push(JSON.stringify({...st,_to:trip.to}));TICK.clear();cur='';Object.assign(st,{C:'',R:[],A:'',X:'',F:'',T:'',V:[],vt:''});
+ trip.to='';$('to').value='';ls.set('ifrpad-trip2',trip);render();try{$('to').focus()}catch(e){}};
+$('rb').addEventListener('click',e=>{if(e.target.closest('[data-rb]')){openRB();return}const r=e.target.closest('[data-go]');if(r){if(r.dataset.pick){cur=r.dataset.pick;kpHide=false;render();qFocus()}const el=$(r.dataset.go);if(el){const h=document.querySelector('.strip').offsetHeight;window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-h-10,behavior:'smooth'})}}});
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(rbPlain);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy',1500)};
+// typed frequency goes in by itself: right away at 2 decimals, otherwise when you leave the box
+const setFq=()=>{const v=$('fq').value.trim();if(/^1[1-3]\d(\.\d{1,3})?$/.test(v)&&v!==st.F){push();st.F=v;bump('F',v);cur='F';render()}};
+$('fq').addEventListener('input',()=>{if(/^1[1-3]\d\.\d{2,3}$/.test($('fq').value.trim()))setFq()});$('fq').addEventListener('change',setFq);$('fq').addEventListener('keydown',e=>{if(e.key==='Enter'){setFq();$('fq').blur()}});
+$('addV').onclick=()=>{const v=$('vt').value.trim();if(v){push();st.vt=v;if(!st.V.includes(V[2]))st.V.push(V[2]);cur='T';render()}$('vt').value=''};
+const PT={H:'High',L:'Low',TEC:'Tower en route',SHD:'High, one-way',SLD:'Low, one-way',HPD:'High, one-way'};
+function pfrList(){
+ if(!PFR||!N)return [];const f=apt(trip.from),t=apt(trip.to);if(!f||!t)return [];
+ const F=lid(trip.from),T=lid(trip.to);
+ const out=PFR.map(r=>{let df=0,dt=0;if(r[0]!==F){const a=N.A[r[0]];if(!a)return null;df=nm(a[0],a[1],f[0],f[1])}if(r[1]!==T){const b=N.A[r[1]];if(!b)return null;dt=nm(b[0],b[1],t[0],t[1])}
+  return df<=60&&dt<=60?[df+dt,r]:null}).filter(Boolean).sort((a,b)=>a[0]-b[0]);
+ const seen=new Set();return out.filter(([d,r])=>!seen.has(r[6])&&seen.add(r[6])).slice(0,8);
+}
+function renderPfr(){
+ $('pfr').innerHTML='';return;
+ const L=pfrList();
+ $('pfr').innerHTML=L.length?`<div class="grp">FAA preferred routes${L.some(([d])=>d>0)?' (this or nearby airports)':''} — tap one to use as your expected route</div>`+L.map(([d,r])=>`<button class="b" data-a="pfr" data-v="${esc(r[6])}" style="display:block;width:100%;text-align:left;margin-bottom:6px">${esc(r[6])}<small>${esc(r[0])} → ${esc(r[1])} · ${esc(PT[r[2]]||r[2])}${r[3]?' · '+esc(r[3]):''}${r[4]?' · '+esc(r[4]):''}${r[5]?' · '+esc(r[5]):''}</small></button>`).join(''):(PFR?'<p class="sub">No FAA preferred routes for this pair or nearby airports.</p>':'');
+}
+function tripNote(){
+ if(!N)return;const f=apt(trip.from),t=apt(trip.to);
+ $('tripNote').textContent=!f||!t?`Can't find ${[!f&&trip.from,!t&&trip.to].filter(Boolean).join(' / ')} in the airport list.`:
+  '';
+}
+$('go').onclick=()=>{const f=$('from').value.trim().toUpperCase(),t=$('to').value.trim().toUpperCase();
+ if(f!==trip.from||t!==trip.to){trip.from=f;trip.to=t;push();st.R=[];st.C='';
+  // a filed route from another trip doesn't apply: keep it only if it starts and ends at these airports
+  const fr=trip.filed,ok=fr.length&&[f,lid(f)].includes(fr[0])&&[t,lid(t)].includes(fr[fr.length-1]);
+  if(!ok){trip.filed=[];$('filed').value=''}}
+ ls.set('ifrpad-trip2',trip);tripNote();render()};
+trip.filed=[];ls.set('ifrpad-trip2',trip);$('filed').value='';
+$('filed').addEventListener('change',e=>{trip.filed=extractRoute(e.target.value);e.target.value=trip.filed.join(' ');
+ // a pasted route that starts and ends at airports sets the trip too
+ const fr=trip.filed;if(fr.length>1&&N&&apt(fr[0])&&apt(fr[fr.length-1])&&(fr[0]!==trip.from||fr[fr.length-1]!==trip.to)){trip.from=fr[0];trip.to=fr[fr.length-1];$('from').value=trip.from;$('to').value=trip.to;push();st.R=[];st.C='';tripNote()}
+ ls.set('ifrpad-trip2',trip);render()});
+$('addFind').onclick=()=>{
+ const v=$('find').value.trim().toUpperCase();if(!v||!N)return;const {pos}=where();$('findNote').textContent='';
+ push();
+ if(N.AW[v]){st.R.push({k:'awy',v,e:pos?entryIdx(v,pos):0})}
+ else if(N.S[v]){st.R.push({k:'star',v})}
+ else if(N.D[v]){st.R.push({k:'sid',v})}
+ else{let bi=-1,bd=1e9;N.P.forEach((p,i)=>{if(p[0]===v){const d=pos?nm(p[1],p[2],pos.la,pos.lo):0;if(d<bd){bd=d;bi=i}}});
+  if(bi<0)bi=rdPoint(v,pos);if(bi<0)bi=aptPoint(v);
+  cur='R';if(bi>=0)st.R.push({k:'fix',pi:bi,v});else{hist.pop();$('findNote').textContent=`${v} isn't in the airway/procedure data. Added as text.`;push();st.R.push({k:'txt',v})}}
+ $('find').value='';$('sugg').innerHTML='';render()};
+$('find').addEventListener('input',()=>{const v=$('find').value.trim().toUpperCase();if(!N||v.length<2){$('sugg').innerHTML='';return}
+ const {pos}=where();const hits=[];
+ Object.keys(N.AW).filter(a=>a.startsWith(v)).slice(0,4).forEach(a=>hits.push(tagBtn('awy',a,'airway','aw',`data-e="${pos?entryIdx(a,pos):0}"`)));
+ Object.keys(N.S).filter(a=>a.startsWith(v)&&N.S[a].a.includes(lid(trip.to))).forEach(a=>hits.push(tagBtn('star',a,'STAR','st')));
+ const ps=[];N.P.forEach((p,i)=>{if(p[0].startsWith(v))ps.push([i,pos?nm(p[1],p[2],pos.la,pos.lo):0])});ps.sort((a,b)=>a[1]-b[1]);
+ const seen=new Set();for(const [i,d] of ps){if(seen.has(N.P[i][0]))continue;seen.add(N.P[i][0]);hits.push(fixBtn(i,Math.round(d)+' nm'));if(seen.size>=8)break}
+ if(v.length>=2&&pos)Object.keys(N.A).filter(k=>aptLbl(k).startsWith(v)||k.startsWith(v)).map(k=>[k,nm(N.A[k][0],N.A[k][1],pos.la,pos.lo)]).sort((a,b)=>a[1]-b[1]).slice(0,3)
+  .forEach(([k,d])=>hits.push(`<button class="b" data-a="apt" data-v="${esc(aptLbl(k))}">${esc(aptLbl(k))}<small>${Math.round(d)} nm · airport</small></button>`));
+ if(rdx(v))hits.push(`<span class="sub">Radial/distance fix: press Add</span>`);
+ $('sugg').innerHTML=hits.join('')||'<span class="sub">No match.</span>'});
+document.addEventListener('click',e=>{if(e.target.closest('#sugg [data-a]')){$('find').value='';$('sugg').innerHTML=''}});
+$('tail').value=TAIL;$('tail').addEventListener('input',()=>{TAIL=$('tail').value.trim().toUpperCase();ls.set('ifrpad-tail',TAIL);render()});
+{const c=ls.get('ifrpad-cur',null);if(c&&c.v===SAVEV&&c.st){Object.assign(st,c.st);cur=c.cur||'';rbAuto=true}}
+$('from').value=trip.from;$('to').value=trip.to;render();
+const DV='2612-cifp';
+async function cget(u){let c=null;try{c=await caches.open('ifrpad-'+DV);(await caches.keys()).filter(k=>k.startsWith('ifrpad-')&&k!=='ifrpad-'+DV).forEach(k=>caches.delete(k))}catch(e){c=null}
+ if(c){try{const h=await c.match(u);if(h)return h}catch(e){}}
+ const r=await fetch(u);if(c&&r.ok){try{await c.put(u,r.clone())}catch(e){}}return r}
+(async()=>{
+ try{
+  const r=await cget('nav.json');const tot=+r.headers.get('content-length')||0;const rd=r.body.getReader();const parts=[];let got=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;$('tripNote').textContent=`Loading FAA data… ${(got/1e6).toFixed(1)} MB`}
+  N=JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+  onAw={};for(const [a,seq] of Object.entries(N.AW))for(const pi of seq)(onAw[pi]=onAw[pi]||[]).push(a);
+  DEG=new Uint8Array(N.P.length);for(const k in onAw)DEG[k]=Math.min(new Set(onAw[k]).size,4);
+  INPROC=new Uint8Array(N.P.length);for(const T of [N.S,N.D])for(const x of Object.values(T)){x.b.forEach(i=>{if(i!=null)INPROC[i]=1});Object.values(x.t).forEach(q=>q.forEach(i=>{if(i!=null)INPROC[i]=1}))}
+  tripNote();render();
+  try{const r3=await cget('rank.json');RK=(await r3.json()).T;render()}catch(e){}
+  try{FQ=await (await cget('freq.json')).json();render()}catch(e){}
+  try{PRIV=await (await cget('priv.json')).json();tripNote();render()}catch(e){}
+ }catch(err){$('tripNote').textContent='Could not load the FAA data file. Route buttons are off; the rest of the pad works.'}
+})();
+}
+</script>
+<script>
+// Offline: after the first visit the service worker keeps the page and the FAA data on this device.
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body></html>

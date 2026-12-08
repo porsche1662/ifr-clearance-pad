@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-08c: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-08d: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -518,7 +518,7 @@ function render(){
  const ua=usual('A'),ux=usual('X');
  $('padA').innerHTML=A.map(t=>btn(t,'A',st.A===t,t===ua?'usual':'')).join('')+(st.A&&!A.includes(st.A)?btn(st.A,'A',true):'');
  $('padX').innerHTML=X.map(t=>btn(t,'X',st.X===t,t===ux?'usual':'')).join('')+(st.X&&!X.includes(st.X)?btn(st.X,'X',true):'');
- const F=[...(FPRE[trip.from]||[])];((FQ&&FQ[lid(trip.from)])||[]).forEach(([f,t,l])=>{if(!F.some(x=>x[0]===f))F.push([f,l])});const uf0=0,uf=Object.entries(U.F||{}).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(f=>!F.some(x=>x[0]===f)).slice(0,3),ufu=usual('F');
+ const F=[...(FPRE[trip.from]||[])];((FQ&&FQ[lid(trip.from)])||[]).forEach(([f,t,l])=>{if(!F.some(x=>x[0]===f))F.push([f,l])});const uf0=0,uf=[],ufu='';// frequencies you type are practice: never saved or suggested
  $('padF').innerHTML=F.map(([f,n])=>btn(f,'F',st.F===f,f===ufu?n+' · usual':n)).join('')+uf.map(f=>btn(f,'F',st.F===f,f===ufu?'usual':'used before')).join('')+(st.F&&!F.some(f=>f[0]===st.F)&&!uf.includes(st.F)?btn(st.F,'F',true):'');
  $('padV').innerHTML=V.map(t=>btn(t,'V',st.V.includes(t))).join('');
  $('sq').textContent=(st.T+'____').slice(0,4).split('').join(' ');
@@ -555,7 +555,7 @@ function loadFiled(){const skip=[trip.from,trip.to,lid(trip.from),lid(trip.to),'
   if(N.AW[v])st.R.push({k:'awy',v,e:entryIdx(v,pos)});else if(N.S[v])st.R.push({k:'star',v});else if(N.D[v])st.R.push({k:'sid',v});
   else{let bi=-1,bd=1e9;N.P.forEach((p,i)=>{if(p[0]===v){const d=nm(p[1],p[2],pos.la,pos.lo);if(d<bd){bd=d;bi=i}}});st.R.push(bi>=0?{k:'fix',pi:bi,v}:{k:'txt',v})}}
  if(!where().done)st.R.push({k:'dst',v:trip.to})}
-const USE=ls.get('ifrpad-use',{});
+const USE=ls.get('ifrpad-use',{});{let ch=0;for(const k in USE)if(USE[k]&&USE[k].F){delete USE[k].F;ch=1}if(ch)ls.set('ifrpad-use',USE)}
 const bump=(k,v)=>{if(!v||!trip.from)return;const a=USE[trip.from]=USE[trip.from]||{},o=a[k]=a[k]||{};o[v]=(o[v]||0)+1;ls.set('ifrpad-use',USE)};
 $('keys').innerHTML=[1,2,3,4,5,6,7,0,'⌫'].map(k=>`<button class="b big" data-a="T" data-v="${k}">${k}</button>`).join('');
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('more'))moreOpen=e.target.open},true);
@@ -572,7 +572,7 @@ document.addEventListener('click',e=>{
  else if(a==='C')st.C=st.C===v?'':v;
  else if(a==='A'){st.A=st.A===v?'':v;bump('A',st.A)}
  else if(a==='X'){st.X=st.X===v?'':v;bump('X',st.X)}
- else if(a==='F'){st.F=st.F===v?'':v;bump('F',st.F)}
+ else if(a==='F'){st.F=st.F===v?'':v}
  else if(a==='V')st.V=st.V.includes(v)?st.V.filter(x=>x!==v):[...st.V,v];
  else if(a==='T'){if(v==='⌫')st.T=st.T.slice(0,-1);else if(st.T.length<4)st.T+=v}
  else hist.pop();
@@ -689,7 +689,7 @@ $('clear').onclick=()=>{hist.push(JSON.stringify({...st,_to:trip.to}));TICK.clea
 $('rb').addEventListener('click',e=>{if(e.target.closest('[data-rb]')){openRB();return}const r=e.target.closest('[data-go]');if(r){if(r.dataset.pick){cur=r.dataset.pick;kpHide=false;render();qFocus()}const el=$(r.dataset.go);if(el){const h=document.querySelector('.strip').offsetHeight;window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-h-10,behavior:'smooth'})}}});
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(rbPlain);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy',1500)};
 // typed frequency goes in by itself: right away at 2 decimals, otherwise when you leave the box
-const setFq=()=>{const v=$('fq').value.trim();if(/^1[1-3]\d(\.\d{1,3})?$/.test(v)&&v!==st.F){push();st.F=v;bump('F',v);cur='F';render()}};
+const setFq=()=>{const v=$('fq').value.trim();if(/^1[1-3]\d(\.\d{1,3})?$/.test(v)&&v!==st.F){push();st.F=v;cur='F';render()}};
 $('fq').addEventListener('input',()=>{if(/^1[1-3]\d\.\d{2,3}$/.test($('fq').value.trim()))setFq()});$('fq').addEventListener('change',setFq);$('fq').addEventListener('keydown',e=>{if(e.key==='Enter'){setFq();$('fq').blur()}});
 $('addV').onclick=()=>{const v=$('vt').value.trim();if(v){push();st.vt=v;if(!st.V.includes(V[2]))st.V.push(V[2]);cur='T';render()}$('vt').value=''};
 const PT={H:'High',L:'Low',TEC:'Tower en route',SHD:'High, one-way',SLD:'Low, one-way',HPD:'High, one-way'};

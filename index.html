@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-08b: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-08c: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -125,6 +125,7 @@ h2 span{font:400 14px Barlow,sans-serif;color:var(--dim)}
 .b.big{font-size:20px;min-width:60px}
 .lik .b{font-size:22px;min-height:56px;padding:8px 16px}
 .more{margin-top:12px;padding:8px 10px}
+.pad.lik4{flex-wrap:nowrap;gap:5px}.pad.lik4 .b{flex:1 1 0;min-width:0;min-height:52px;padding:6px 3px;font-size:19px;overflow:hidden}.pad.lik4 .b small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .b.aw{color:var(--awy);border-color:var(--awy)}
 .b.st{color:var(--amb);border-color:var(--amb)}
 .b.fl{box-shadow:inset 0 0 0 2px var(--go)}
@@ -459,13 +460,16 @@ function routePads0(){
  const top=topK.map(k=>items.get(k)).sort((a,b)=>a.d-b.d);
  // first option: what ATC cleared you to next last time from here; else the best of filed route, FAA preferred, arrival, ranker
  const lastV=[...st.R].reverse().find(t=>t.k!=='txt'),HN=histNext(lastV?lastV.v:null),HS=new Map(HN);let firstH='',fromH=null;
- let nTry=0;for(const [n,o] of HN){if(++nTry>25)break;if(n[0]==='#'){if(n==='#'+lid(trip.to)&&qk!=='awy'){firstH=`<button class="b st" data-a="dst" data-v="${esc(trip.to)}">${esc(trip.to)}<small>destination · ${hLbl(o)}</small></button>`;fromH=o;break}continue}
+ // four most likely, left to right: FAA routes first, then filed route / arrival / ranker picks
+ let nTry=0;const fk=[],fh=[],addF=(k,h)=>{if(fh.length<4&&!fk.includes(k)){fk.push(k);fh.push(h.replace(/(<small>[^<]*?) \u00b7 [^<]*<\/small>/,'$1</small>'))}};
+ for(const [n,o] of HN){if(fh.length>=4||++nTry>40)break;if(n[0]==='#'){if(n==='#'+lid(trip.to)&&qk!=='awy')addF('dst',`<button class="b st" data-a="dst" data-v="${esc(trip.to)}">${esc(trip.to)}<small>destination · ${hLbl(o)}</small></button>`);continue}
   if(!o.n&&N.S[n]&&!destStars().some(([x])=>x===n))continue;
   if(!o.n&&N.D[n]&&(st.R.length||!N.D[n].a.includes(lid(trip.from))))continue;
   const k=resolveTok(n,hLbl(o));if(!(k&&k[0]!=='t'&&items.has(k)&&kOk(k)))continue;
   if(!o.n&&k[0]==='f'){const pi=+k.slice(1),p=N.P[pi];if(toD(p[1],p[2])>=here-2||dpt(pi)>150)continue}
-  firstH=items.get(k).html();fromH=o;break}
- if(!firstH){const k=likely.find(k=>k&&k[0]!=='~'&&items.has(k)&&kOk(k))||topK[0];if(k&&items.has(k))firstH=items.get(k).html()}
+  addF(k,items.get(k).html())}
+ [...likely.filter(k=>k&&k[0]!=='~'),...topK,...RANK.map(x=>x.k)].forEach(k=>{if(fh.length<4&&items.has(k)&&kOk(k))addF(k,items.get(k).html())});
+ firstH=fh.join('');
  if(qf){
   const FL=(USE[trip.from]||{}).R||{},C=new Map(),qm0=n=>n.startsWith(qf),loop=lid(trip.from)===lid(trip.to);
   const addC=(name,key,html)=>{const o=C.get(name);if(!o||key<o.key)C.set(name,{key,html})};
@@ -489,7 +493,7 @@ function routePads0(){
    for(const [i,d] of any){if(sn.has(N.P[i][0]))continue;sn.add(N.P[i][0]);out.push(fixBtn(i,Math.round(d)+' nm'));if(out.length>=8)break}
    h+=`<div class="grp">Nothing nearby starts with ${esc(qf)}. Nearest anywhere:</div><div class="pad lik">${out.join('')||'<span class="sub">No match in the data.</span>'}</div>`}
   return h}
- if(firstH)h+=`<div class="grp">Most likely next${hSrc(fromH)}</div><div class="pad lik">${firstH}</div>`;
+ if(firstH)h+=`<div class="grp">Most likely next</div><div class="pad lik lik4">${firstH}</div>`;
  if(sids.length&&qk!=='fix')h+=`<div class="grp">Departure procedures (SIDs) at ${esc(trip.from)}</div><div class="pad lik">${sids.map(n=>tagBtn('sid',n,'departure procedure','st')).join('')}</div>`;
  const lastT=st.R[st.R.length-1],NX={'radar vectors':['direct','then as filed'],'fly runway heading':['radar vectors','direct'],'fly heading ___':['radar vectors','direct']},nx=lastT&&lastT.k==='txt'&&NX[lastT.v.toLowerCase()];
  if(nx)h+=`<div class="grp">Usually next</div><div class="pad lik">${nx.map(p=>`<button class="b" data-a="txt" data-v="${p}">${p}</button>`).join('')}</div>`;

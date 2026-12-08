@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-08d: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-08e: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -125,6 +125,10 @@ h2 span{font:400 14px Barlow,sans-serif;color:var(--dim)}
 .b.big{font-size:20px;min-width:60px}
 .lik .b{font-size:22px;min-height:56px;padding:8px 16px}
 .more{margin-top:12px;padding:8px 10px}
+.b.ice{border-color:var(--amb)!important;color:var(--amb)}.b.ice.on{background:var(--amb);color:var(--onink)}
+.wxc{display:flex;flex-direction:column;gap:6px}.wxchip{border:1px solid var(--line);border-radius:10px;padding:6px 10px;font:600 17px/1.25 "Barlow Condensed",sans-serif}.wxchip small{display:block;font:400 12px Barlow,sans-serif;color:var(--dim)}
+.wxcat{display:inline-block;color:#fff;border-radius:6px;padding:0 6px;margin-right:6px;font-size:14px}
+.trend{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}.trend div{border-radius:7px;padding:3px 0;text-align:center;font:600 13px/1.15 "Barlow Condensed",sans-serif;color:#fff}.trend b{display:block;font-weight:700}.trend .past{opacity:.7}.trend .now{outline:2px solid var(--ink);opacity:1}.trend .wxna{background:var(--line);color:var(--dim)}
 .pad.lik4{flex-wrap:nowrap;gap:5px}.pad.lik4 .b{flex:1 1 0;min-width:0;min-height:52px;padding:6px 3px;font-size:19px;overflow:hidden}.pad.lik4 .b small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .b.aw{color:var(--awy);border-color:var(--awy)}
 .b.st{color:var(--amb);border-color:var(--amb)}
@@ -147,7 +151,7 @@ input,textarea{font:16px Barlow,sans-serif;width:100%;padding:10px;border-radius
 <div hidden>
 <textarea id="filed" rows="2" style="margin-top:8px" placeholder="Optional: paste your filed route (ForeFlight / Garmin text is fine). Matching buttons get a green ring."></textarea>
 <div class="acts"><button class="b" id="pasteRoute">Paste route from clipboard</button></div>
-<div id="pfr"></div></div><p class="note" id="tripNote">Loading FAA data…</p></section>
+<div id="pfr"></div></div><div id="wxTrip"></div><p class="note" id="tripNote">Loading FAA data…</p></section>
 
 <section id="sC"><h2><b>C</b>Clearance limit</h2><div class="pad" id="padC"></div>
 <div class="row"><input id="clim" placeholder="Other clearance limit (fix or airport)" autocapitalize="characters" autocomplete="off" spellcheck="false"></div><div class="pad" id="climS" style="margin-top:8px"></div></section>
@@ -162,7 +166,7 @@ input,textarea{font:16px Barlow,sans-serif;width:100%;padding:10px;border-radius
 <div class="pad" id="sugg" style="margin-top:8px"></div><p class="note" id="findNote"></p>
 </section>
 
-<section id="sA"><h2><b>A</b>Altitude</h2>
+<section id="sA"><h2><b>A</b>Altitude</h2><p class="sub" id="wxAlt" style="margin:0 0 4px;font-size:13px"></p>
 <div class="grp">Climb and maintain</div><div class="pad" id="padA"></div>
 <div class="grp">Expect … 10 minutes after departure</div><div class="pad" id="padX"></div></section>
 
@@ -202,7 +206,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}td{paddi
 <p class="note">JESTR is turboprop-only and STOOP is jet-only. KPCW has special takeoff minimums / departure procedures: brief them.</p>
 </details>
 <div class="kp" id="kp" aria-label="Letter keypad"></div>
-<p class="foot" id="foot">Airways, fixes, MEAs, STARs and SIDs from the FAA NASR 28-day data, cycle 24 Dec 2026 (next cycle 21 Jan 2027). Next-fix suggestions also learn from 21,811 FAA low-altitude routes (TEC, low preferred and coded departure routes without jet or Q routes, fly.faa.gov, Dec 2026). Private airfields from OurAirports. Not for navigation. ATC's words win — read back what you heard.</p>
+<p class="foot" id="foot">Airways, fixes, MEAs, STARs and SIDs from the FAA NASR 28-day data, cycle 24 Dec 2026 (next cycle 21 Jan 2027). Next-fix suggestions also learn from 21,811 FAA low-altitude routes (TEC, low preferred and coded departure routes without jet or Q routes, fly.faa.gov, Dec 2026). Trip weather (home-screen app): winds, temperatures, cloud and freezing level aloft from Open-Meteo (NOAA GFS/HRRR); TAFs and METARs from aviationweather.gov. Private airfields from OurAirports. Not for navigation. ATC's words win — read back what you heard.</p>
 </div>
 
 <script>
@@ -544,7 +548,7 @@ function render(){
  const tmp=document.createElement('div');tmp.innerHTML=rows.filter(r=>r[1]).map(r=>r[1]).join(', ');rbPlain=tmp.textContent;
  if(allDone&&!rbAuto){rbAuto=true;setTimeout(()=>{saveClr();openRB()},250)}else if(!allDone)rbAuto=false;
  renderSaved();
- ls.set('ifrpad-cur',{v:SAVEV,st,cur});vcTick();paintCats();
+ ls.set('ifrpad-cur',{v:SAVEV,st,cur});vcTick();paintCats();wxPaint();wxLoad();
 }
 function openRB(){const ch=ROWS.some(r=>/class="chg"/.test(r[1]));$('rbmBody').innerHTML=`<p class="hint">Tap each line as you read it back.${ch?' Amber = not in your filed route.':''}</p>`+ROWS.map(([L,v,ph])=>`<div class="ln${TICK.has(L)?' tk':''}" data-tick="${L}"><b>${TICK.has(L)?'✓':L}</b><span>${v||ph}</span></div>`).join('');$('rbm').classList.add('on');try{document.activeElement.blur()}catch(e){}}
 function saveClr(){if(!rbPlain)return;const L=ls.get('ifrpad-saved',[]);if(L[0]&&L[0].txt===rbPlain)return;L.unshift({t:Date.now(),from:trip.from,to:trip.to,filed:trip.filed,st:JSON.stringify(st),txt:rbPlain});ls.set('ifrpad-saved',L.slice(0,20));const H=ls.get('ifrpad-rhist',[]);H.unshift({t:L[0].t,from:trip.from,to:trip.to,seq:routeSeq(st.R,trip.to)});ls.set('ifrpad-rhist',H.slice(0,300));renderSaved()}
@@ -762,6 +766,72 @@ function paintCats(){if(!canWx)return;const all=['fc','fc-VFR','fc-MVFR','fc-IFR
  document.querySelectorAll('[data-near]').forEach(b=>mark(b,b.dataset.near));
  document.querySelectorAll('[data-a="apt"],[data-a="dst"],#padC [data-a="C"]').forEach(b=>mark(b,b.dataset.v));
  ['from','to'].forEach(k=>{const el=$(k);if(el.value&&apt(el.value))mark(el,el.value);else el.classList.remove(...all)})}
+// ---- trip weather (home-screen app only: the Claude viewer can't fetch) ----
+// Winds, temperatures, cloud and freezing level aloft: Open-Meteo GFS/HRRR forecast at the departure field.
+// TAFs and METARs: aviationweather.gov through the Flight Desk relay. KPCW has no TAF, so the nearest TAF within 50 nm is used and named.
+const WX={key:'',t:0,om:null,taf:{},met:[],err:''},WXKT=175;
+const LV=[1000,975,950,925,900,850,800,750,700,650,600,550,500];
+const TO=()=>(typeof AbortSignal!=='undefined'&&AbortSignal.timeout)?{signal:AbortSignal.timeout(20000)}:{};
+const awc=async p=>{const r=await fetch(WXR+'/p?u='+encodeURIComponent('https://aviationweather.gov/api/data/'+p),TO());if(r.status===204)return [];if(!r.ok)throw new Error('awc '+r.status);return r.json()};
+const icao=k=>/^[A-Z]{3}$/.test(k)?'K'+k:k;
+const zh=s=>{const d=new Date(s*1000);return String(d.getUTCHours()).padStart(2,'0')+String(d.getUTCMinutes()).padStart(2,'0')+'Z'};
+function crsTrue(){const f=apt(trip.from),t=apt(trip.to);if(!f||!t)return null;const R=Math.PI/180;return (Math.atan2((t[1]-f[1])*Math.cos(f[0]*R),t[0]-f[0])/R+360)%360}
+async function wxLoad(force){if(!canWx||!N)return;const f=apt(trip.from),t=apt(trip.to);if(!f)return;const key=trip.from+'>'+trip.to;
+ if(!force&&WX.key===key&&Date.now()-WX.t<15*60000)return;WX.key=key;WX.t=Date.now();WX.err='';
+ const v=['freezing_level_height'];LV.forEach(l=>['temperature','wind_speed','wind_direction','geopotential_height','cloud_cover'].forEach(x=>v.push(`${x}_${l}hPa`)));
+ const om=fetch(`https://api.open-meteo.com/v1/gfs?latitude=${f[0]}&longitude=${f[1]}&hourly=${v.join(',')}&wind_speed_unit=kn&past_hours=1&forecast_hours=8&timeformat=unixtime`,TO())
+  .then(r=>r.ok?r.json():Promise.reject(r.status)).then(j=>{WX.om=j.hourly}).catch(()=>{WX.om=null;WX.err+='Winds and temperatures aloft unavailable right now. '}).then(()=>{if(WX.key===key)render()});
+ const near=p=>Object.keys(N.A).filter(k=>/^[A-Z]{3,4}$/.test(k)&&nm(N.A[k][0],N.A[k][1],p[0],p[1])<=50).map(icao);
+ const ids=[...new Set([icao(lid(trip.from)),...(t?[icao(lid(trip.to))]:[]),...near(f),...(t?near(t):[])])],ch=[];for(let k=0;k<ids.length;k+=40)ch.push(ids.slice(k,k+40));
+ const tf=Promise.all(ch.map(c=>awc('taf?format=json&ids='+c.join(',')))).then(L=>{WX.taf={};L.flat().forEach(x=>{if(!x||!x.icaoId)return;const o=WX.taf[x.icaoId];if(!o||x.issueTime>o.issueTime)WX.taf[x.icaoId]=x})}).catch(()=>{WX.taf={};WX.err+='TAFs unavailable right now. '});
+ const mt=awc('metar?format=json&hours=4&ids='+icao(lid(trip.from))).then(a=>{WX.met=Array.isArray(a)?a:[]}).catch(()=>{WX.met=[]});
+ await Promise.all([om,tf,mt]);render()}
+// the airport's own TAF, else the nearest one within 50 nm
+function tafFor(id){const a=apt(id);if(!a)return null;const own=WX.taf[icao(lid(id))];if(own)return {x:own,d:0};let b=null;
+ for(const x of Object.values(WX.taf)){const d=nm(x.lat,x.lon,a[0],a[1]);if(d<=50&&(!b||d<b.d))b={x,d}}return b}
+const visN=v=>v==null?null:String(v).includes('+')?99:+String(v).replace(/[^0-9.\/ ]/g,'').split(' ').reduce((s,p)=>s+(p.includes('/')?p.split('/')[0]/p.split('/')[1]:+p||0),0);
+function ceilOf(clouds,vv){let c=vv!=null?vv:null;(clouds||[]).forEach(k=>{if(/BKN|OVC|OVX/.test(k.cover)&&k.base!=null&&(c==null||k.base<c))c=k.base});return c}
+function catOf(ceil,vis){if((ceil!=null&&ceil<500)||(vis!=null&&vis<1))return 'LIFR';if((ceil!=null&&ceil<1000)||(vis!=null&&vis<3))return 'IFR';if((ceil!=null&&ceil<=3000)||(vis!=null&&vis<=5))return 'MVFR';return 'VFR'}
+const cldTxt=cs=>(cs||[]).map(k=>k.cover+(k.base!=null?String(Math.round(k.base/100)).padStart(3,'0'):'')).join(' ')||'—';
+const visTxt=v=>v==null?'':String(v).includes('+')?'6+ SM':v+' SM';
+// TAF conditions at a time: the prevailing group, plus any TEMPO/PROB group that is worse
+function tafAt(x,T){const fc=x.fcsts||[];let base=null;for(const g of fc){if(g.fcstChange&&!/FM|BECMG/.test(g.fcstChange))continue;if(g.timeFrom<=T&&T<g.timeTo)base=g}
+ if(!base)return null;const c=ceilOf(base.clouds,base.vertVis),v=visN(base.visib),cat=catOf(c,v);
+ let tmp=null;for(const g of fc){if(!(g.fcstChange==='TEMPO'||g.fcstChange==='PROB'||g.probability))continue;if(!(g.timeFrom<=T&&T<g.timeTo))continue;
+  const gc=catOf(ceilOf(g.clouds,g.vertVis)??c,visN(g.visib)??v);if(['LIFR','IFR','MVFR','VFR'].indexOf(gc)<['LIFR','IFR','MVFR','VFR'].indexOf(cat))tmp={g,cat:gc}}
+ return {g:base,cat,ceil:c,vis:base.visib,tmp}}
+// winds, temperature and cloud at an altitude (ft MSL), nearest forecast hour to now
+function aloftAt(ft){const h=WX.om;if(!h)return null;const now=Date.now()/1000;let i=0;h.time.forEach((t,k)=>{if(Math.abs(t-now)<Math.abs(h.time[i]-now))i=k});
+ const L=LV.filter(l=>h[`geopotential_height_${l}hPa`]&&h[`temperature_${l}hPa`]).map(l=>({z:h[`geopotential_height_${l}hPa`][i]*3.2808,t:h[`temperature_${l}hPa`][i],ws:h[`wind_speed_${l}hPa`][i],wd:h[`wind_direction_${l}hPa`][i],cc:h[`cloud_cover_${l}hPa`][i]})).filter(x=>x.z!=null&&x.t!=null).sort((a,b)=>a.z-b.z);
+ if(L.length<2||ft<L[0].z-500||ft>L[L.length-1].z)return null;let k=0;while(k<L.length-2&&L[k+1].z<ft)k++;const a=L[k],b=L[k+1],w=Math.max(0,Math.min(1,(ft-a.z)/(b.z-a.z))),R=Math.PI/180;
+ const u=x=>-x.ws*Math.sin(x.wd*R),vv=x=>-x.ws*Math.cos(x.wd*R),U=u(a)+(u(b)-u(a))*w,V=vv(a)+(vv(b)-vv(a))*w;
+ return {t:a.t+(b.t-a.t)*w,cc:a.cc+(b.cc-a.cc)*w,ws:Math.hypot(U,V),wd:(Math.atan2(-U,-V)/R+360)%360,ti:h.time[i],fz:h.freezing_level_height?h.freezing_level_height[i]:null}}
+function wxPaint(){
+ const box=$('wxTrip'),al=$('wxAlt');if(!box||!al)return;
+ if(!canWx){box.innerHTML=trip.from?'<p class="sub" style="margin:8px 0 0">Weather for the trip shows in the IFR Pad home-screen app.</p>':'';al.textContent='';return}
+ const crs=crsTrue(),A0=aloftAt(3000);
+ // altitude buttons: temperature, head/tail wind on the direct course, amber when at or below 0°C in forecast cloud
+ document.querySelectorAll('#padA [data-v],#padX [data-v]').forEach(b=>{const ft=+b.dataset.v;b.classList.remove('ice');if(!ft)return;const w=aloftAt(ft);let s=b.querySelector('small');
+  const us=s&&s.dataset.u!=null?s.dataset.u:(s?s.textContent:'');if(!w){if(s&&s.dataset.u!=null){s.textContent=us}return}
+  if(!s){s=document.createElement('small');b.appendChild(s)}s.dataset.u=us;
+  const hd=crs==null?null:w.ws*Math.cos((w.wd-crs)*Math.PI/180),ice=w.t<=0&&w.cc>=50;if(ice)b.classList.add('ice');
+  s.textContent=[us,(ice?'ICE · ':'')+Math.round(w.t)+'°C',hd==null?Math.round(w.ws)+' kt':Math.abs(hd)<2?'0 kt':Math.round(Math.abs(hd))+' kt '+(hd>0?'head':'tail')].filter(Boolean).join(' · ')});
+ al.innerHTML=WX.om&&A0?`Lowest freezing level ${A0.fz!=null?Math.round(A0.fz*3.2808/100)*100+' ft MSL':'—'} · temps and winds on your direct course near ${esc(trip.from)} at ${zh(A0.ti)} (GFS). <span style="color:var(--amb)">Amber = 0°C or colder in forecast cloud.</span>`:(WX.key?esc(WX.err||'Loading winds and temperatures aloft…'):'');
+ // departure and destination: TAF at departure now and at the estimated arrival
+ if(!trip.from){box.innerHTML='';return}const now=Date.now()/1000,f=apt(trip.from),t=apt(trip.to),dist=f&&t?nm(f[0],f[1],t[0],t[1]):0,eta=now+dist/WXKT*3600;
+ const chip=(id,T,lbl)=>{const r=tafFor(id);if(!r)return `<div class="wxchip"><b>${esc(id)}</b> ${lbl} · no TAF within 50 nm</div>`;const a=tafAt(r.x,T);if(!a)return `<div class="wxchip"><b>${esc(id)}</b> ${lbl} · outside the TAF period (${esc(r.x.icaoId)})</div>`;
+  return `<div class="wxchip"><span class="wxcat fc-${a.cat}">${a.cat}</span><b>${esc(id)}</b> ${lbl} · ${visTxt(a.vis)} ${esc(cldTxt(a.g.clouds))}${a.g.wxString?' '+esc(a.g.wxString):''}${a.tmp?` · <span style="color:var(--amb)">${esc(a.tmp.g.fcstChange||'PROB')} ${a.tmp.cat}</span>`:''}<small>${r.d?`TAF ${esc(r.x.icaoId)}, ${Math.round(r.d)} nm away`:'TAF'}</small></div>`};
+ let h=`<div class="grp" style="margin-top:10px">Forecast</div><div class="wxc">${chip(trip.from,now,'now')}${t?chip(trip.to,eta,`~${zh(eta)} ETA`):''}</div>`;
+ if(t)h+=`<p class="sub" style="margin:2px 0 0">ETA assumes ${WXKT} kt over ${Math.round(dist)} nm direct.</p>`;
+ // ceiling trend at departure: last 3 hours observed, next 4 hours forecast
+ const r=tafFor(trip.from),cells=[];for(let k=-3;k<=4;k++){const T=Math.floor(now/3600)*3600+k*3600;let cat=null,txt='';
+  if(k<=0){let m=null;WX.met.forEach(x=>{if(Math.abs(x.obsTime-T)<=40*60&&(!m||Math.abs(x.obsTime-T)<Math.abs(m.obsTime-T)))m=x});if(m){const c=ceilOf(m.clouds,m.vertVis);cat=catOf(c,visN(m.visib));txt=c!=null?String(Math.round(c/100)).padStart(3,'0'):(m.clouds&&m.clouds.length?m.clouds[0].cover:m.cover||'CLR')}}
+  else if(r){const a=tafAt(r.x,T);if(a){cat=a.tmp?a.tmp.cat:a.cat;txt=a.ceil!=null?String(Math.round(a.ceil/100)).padStart(3,'0'):'no ceil'}}
+  cells.push(`<div class="${cat?'fc-'+cat:'wxna'}${k<=0?' past':''}${k===0?' now':''}"><b>${zh(T).slice(0,2)}Z</b>${cat?esc(txt):'—'}</div>`)}
+ h+=`<div class="grp" style="margin-top:8px">${esc(trip.from)} ceiling: observed 3 h · forecast 4 h${r&&r.d?' (TAF '+esc(r.x.icaoId)+')':''}</div><div class="trend">${cells.join('')}</div>`;
+ if(WX.err)h+=`<p class="note">${esc(WX.err)}</p>`;
+ box.innerHTML=h}
+setInterval(()=>wxLoad(),5*60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')wxLoad()});
 // nearest airports to where you are: tap one to make it From
 let GPS=null;const inFrame=(()=>{try{return window.top!==window.self}catch(e){return true}})();
 function nearList(la,lo){const out=[],add=(S,pub)=>{if(!S)return;for(const k in S){const a=S[k],d=nm(a[0],a[1],la,lo);if(d<60)out.push([d,k,a,pub])}};add(N&&N.A,1);add(PRIV,0);const seen=new Set();return out.sort((a,b)=>a[0]-b[0]).filter(x=>{const l=aptLbl(x[1]);return !seen.has(l)&&seen.add(l)}).slice(0,3)}

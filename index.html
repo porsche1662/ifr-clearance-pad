@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-07g: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-08a: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -53,7 +53,8 @@ h1{font-size:34px;line-height:1.05;margin:0;font-weight:700}
 .rbm .ln{display:flex;gap:14px;font:700 clamp(30px,8.4vw,54px)/1.12 "Barlow Condensed",sans-serif;color:var(--go);margin-bottom:12px;word-break:break-word}
 .rbm .ln b{color:var(--dim);flex:0 0 1.1em}
 .rbm .acts .b{font-size:20px;min-height:52px;padding:8px 18px}
-#voice{font-size:14px;color:var(--dim);margin-top:6px}#voice:empty{display:none}#voice b{color:var(--ink)}
+#voice{font-size:14px;color:var(--dim);margin-top:6px}#voice:empty{display:none}#voice b{color:var(--ink)}#voice .vok{color:light-dark(#17803f,#4fcf86);font-weight:600}#voice .vno{color:light-dark(#8f5500,#f2ad4e);font-weight:600}
+#vbox{margin-top:6px}#vbox textarea{width:100%;font:16px/1.35 system-ui,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}#vbox .acts{margin-top:6px}#vtype.on{outline:2px solid currentColor}
 .b.rec{background:#c62828;color:#fff;border-color:#c62828}
 body.glove .b{min-height:58px;font-size:20px;padding:10px 16px}
 body.glove .pad{gap:12px}
@@ -65,7 +66,7 @@ body.glove .keys .b{min-height:58px;font-size:26px}
 .kr.dg .b{min-height:34px;font-size:17px}
 .kr .b.w{flex:1.6 1 0;font-size:16px}
 body.kpon .wrap{padding-bottom:250px}
-body.kpon .strip .acts,body.kpon #voice{display:none}
+body.kpon .strip .acts,body.kpon #voice,body.kpon #vbox{display:none}
 body.kpon .ch{font-size:18px;line-height:1.25}
 body.kpon .chips{margin-top:4px}
 body.typing #quick{display:none}
@@ -109,8 +110,9 @@ input::placeholder{font:400 15px Barlow,sans-serif;letter-spacing:0;color:var(--
 <div class="strip" aria-live="polite">
   <div class="rb" id="rb"></div>
   <div id="vc"></div>
-  <div class="acts"><button class="b" id="undo">Undo</button><button class="b" id="clear">Clear</button><button class="b" id="copy">Copy</button><button class="b" id="ffCopy">ForeFlight</button><button class="b" id="rbOpen" hidden>Read back</button><button class="b" id="mic" aria-label="Listen">&#127908;</button></div>
+  <div class="acts"><button class="b" id="undo">Undo</button><button class="b" id="clear">Clear</button><button class="b" id="copy">Copy</button><button class="b" id="ffCopy">ForeFlight</button><button class="b" id="rbOpen" hidden>Read back</button><button class="b" id="mic" aria-label="Listen to the clearance">&#127908;</button><button class="b" id="vtype" aria-label="Type, paste or dictate the clearance">&#9998;</button></div>
   <div id="voice"></div>
+  <div id="vbox" hidden><textarea id="vIn" rows="3" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="Type, paste or dictate what ATC said (keyboard mic). Example: cleared to the Boca Raton airport via radar vectors then as filed, climb and maintain 3000, expect 7000 10 minutes after departure, departure frequency 126.35, squawk 4621"></textarea><div class="acts"><button class="b" id="vGo">Fill CRAFT</button><button class="b" id="vX">Close</button></div></div>
 </div>
 
 <style>
@@ -125,6 +127,7 @@ h2 span{font:400 14px Barlow,sans-serif;color:var(--dim)}
 .b.big{font-size:20px;min-width:60px}
 .lik .b{font-size:22px;min-height:56px;padding:8px 16px}
 .more{margin-top:12px;padding:8px 10px}
+.pad.lik4{flex-wrap:nowrap;gap:5px}.pad.lik4 .b{flex:1 1 0;min-width:0;min-height:52px;padding:6px 3px;font-size:19px;overflow:hidden}.pad.lik4 .b small{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .b.aw{color:var(--awy);border-color:var(--awy)}
 .b.st{color:var(--amb);border-color:var(--amb)}
 .b.fl{box-shadow:inset 0 0 0 2px var(--go)}
@@ -201,7 +204,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}td{paddi
 <p class="note">JESTR is turboprop-only and STOOP is jet-only. KPCW has special takeoff minimums / departure procedures: brief them.</p>
 </details>
 <div class="kp" id="kp" aria-label="Letter keypad"></div>
-<p class="foot" id="foot">Airways, fixes, MEAs, STARs and SIDs from the FAA NASR 28-day data, cycle 24 Dec 2026 (next cycle 21 Jan 2027). Private airfields from OurAirports. Not for navigation. ATC's words win — read back what you heard.</p>
+<p class="foot" id="foot">Airways, fixes, MEAs, STARs and SIDs from the FAA NASR 28-day data, cycle 24 Dec 2026 (next cycle 21 Jan 2027). Next-fix suggestions also learn from 21,811 FAA low-altitude routes (TEC, low preferred and coded departure routes without jet or Q routes, fly.faa.gov, Dec 2026). Private airfields from OurAirports. Not for navigation. ATC's words win — read back what you heard.</p>
 </div>
 
 <script>
@@ -299,6 +302,43 @@ function filedPath(){const k=trip.filed.join(' ')+'|'+trip.from+'|'+trip.to;if(F
  FPc={k,v};return v}
 function xtPath(la,lo,v){let m=1e9;for(let i=1;i<v.length;i++){const [a1,o1]=v[i-1],[a2,o2]=v[i],c=Math.cos(la*Math.PI/180);
  const bx=(a2-a1)*60,by=(o2-o1)*60*c,px=(la-a1)*60,py=(lo-o1)*60*c,L2=bx*bx+by*by;let t=L2?(px*bx+py*by)/L2:0;t=Math.max(0,Math.min(1,t));m=Math.min(m,Math.hypot(px-t*bx,py-t*by))}return m}
+// every clearance ATC has given you (finished clearances, kept up to 300): what came next after a point or airway
+const routeSeq=(R,to)=>R.filter(t=>t.k!=='txt').map(t=>t.k==='dst'?'#'+lid(to||''):t.v);
+let HC={k:'',v:[]};
+function histRoutes(){const H=ls.get('ifrpad-rhist',[]),L=ls.get('ifrpad-saved',[]),k=H.length+':'+(H[0]||{}).t+':'+L.length+':'+(L[0]||{}).t;if(HC.k===k)return HC.v;
+ const seen=new Set(),v=[];
+ H.forEach(x=>{seen.add(x.t);v.push({from:lid(x.from||''),to:lid(x.to||''),seq:x.seq||[]})});
+ L.forEach(x=>{if(seen.has(x.t))return;let s;try{s=JSON.parse(x.st)}catch(e){return}v.push({from:lid(x.from||''),to:lid(x.to||''),seq:routeSeq(s.R||[],x.to)})});
+ HC={k,v};return v}
+// FAA low-altitude routes (TEC, low preferred, coded departure routes without jet/Q routes): what follows what
+let PIDX=null;
+function pIdx(){if(PIDX||!PFR||!N)return PIDX;const m=new Map(),add=(k,v)=>{let a=m.get(k);if(!a)m.set(k,a=[]);a.push(v)};
+ PFR.forEach((r,ri)=>{const q=r[6].split(/\s+/).filter(x=>x&&x!=='DCT');if(!q.length)return;add('^'+r[0],[q[0],ri]);for(let i=0;i+1<q.length;i++)add(q[i],[q[i+1],ri]);add(q[q.length-1],['#'+r[1],ri])});
+ PIDX=m;return m}
+// first fix out of a field with few FAA routes of its own: fixes 8-60 nm out that nearby airports' FAA routes
+// (heading the same way) and departure procedures use, weighted by how well they line up with the destination
+let FFc={k:'',v:[]};
+function firstFixFAA(){const fa=apt(trip.from),ta=apt(trip.to);if(!fa||!ta||!PFR||!N)return [];const key=trip.from+'>'+trip.to;if(FFc.k===key)return FFc.v;
+ const R=Math.PI/180,f=[fa[0],fa[1]],t=[ta[0],ta[1]],here=nm(f[0],f[1],t[0],t[1]),brg=(a,b)=>(Math.atan2((b[1]-a[1])*Math.cos(a[0]*R),b[0]-a[0])/R+360)%360,ad=(x,y)=>Math.abs(((x-y+540)%360)-180),b0=brg(f,t);
+ const best=new Map();N.P.forEach((p,i)=>{if('IAR'.includes(p[3]))return;const d=nm(p[1],p[2],f[0],f[1]);const o=best.get(p[0]);if(!o||d<o[1])best.set(p[0],[i,d])});
+ const sc=new Map(),cand=(x,w,rt)=>{const b=best.get(x);if(!b)return;const [i,dd]=b,p=N.P[i];if(dd<8||dd>60)return;if(here-nm(p[1],p[2],t[0],t[1])<dd*0.6)return;
+  const al=Math.max(Math.cos(ad(brg(f,[p[1],p[2]]),b0)*R),0),o=sc.get(x)||{s:0,c:0};o.s+=w*al*al;if(rt)o.c++;sc.set(x,o)};
+ for(const r of PFR){const o=N.A[r[0]],d=N.A[r[1]];if(!o||!d||nm(o[0],o[1],f[0],f[1])>60||nm(o[0],o[1],d[0],d[1])<60)continue;const df=ad(brg([o[0],o[1]],[d[0],d[1]]),b0);if(df>45)continue;
+  const w=Math.pow(Math.cos(df*R),4)*(r[2]==='CDR'?0.7:1);for(const x of new Set(r[6].split(/\s+/))){if(N.D[x]||N.AW[x])continue;cand(x,w,1)}}
+ const near=new Set(Object.keys(N.A).filter(k=>nm(N.A[k][0],N.A[k][1],f[0],f[1])<=50));
+ for(const s of Object.values(N.D)){if(!s.a.some(a=>near.has(a)))continue;const ids=new Set(s.b.filter(i=>i!=null));Object.values(s.t).forEach(q=>q.forEach(i=>{if(i!=null)ids.add(i)}));ids.forEach(i=>cand(N.P[i][0],0.3,0))}
+ FFc={k:key,v:[...sc]};return FFc.v}
+// ctx: the last fix/airway in the route so far, or null at the start. Your own clearances always rank above FAA routes.
+function histNext(ctx){const F=lid(trip.from),T=lid(trip.to),sc=new Map(),used=new Set(st.R.map(t=>t.v));
+ const add=(n,w,faa)=>{if(used.has(n))return;const o=sc.get(n)||{s:0,n:0,f:0};o.s+=w;if(faa)o.f++;else o.n++;sc.set(n,o)};
+ const ix=pIdx();if(ix){const fa=apt(trip.from),ta=apt(trip.to),dn=(id,p)=>{const a=p&&N.A[id];return a?nm(a[0],a[1],p[0],p[1]):1e9};
+  const keys=ctx!=null?[ctx]:fa?Object.keys(N.A).filter(k=>dn(k,fa)<=30).map(k=>'^'+k):['^'+F];
+  for(const key of keys)for(const [n,ri] of ix.get(key)||[]){const r=PFR[ri];if(n[0]==='#'&&n!=='#'+T)continue;
+   const w=(r[2]==='CDR'?0.5:1)*(0.3+(r[1]===T||dn(r[1],ta)<=50?1.5:0)+(r[0]===F||dn(r[0],fa)<=50?1:0)+(r[0]===F&&r[1]===T?2:0));add(n,w,1)}
+  if(ctx==null)firstFixFAA().forEach(([n,o])=>{if(used.has(n))return;const q=sc.get(n)||{s:0,n:0,f:0,d:0};q.s+=o.s;q.f+=o.c;q.d=1;sc.set(n,q)})}
+ return [...sc].sort((a,b)=>(b[1].n>0)-(a[1].n>0)||b[1].s-a[1].s)}
+const hLbl=o=>o.n?`cleared ${o.n}× before`:o.f?`${o.f} FAA route${o.f>1?'s':''}${o.d?' from nearby fields':''}`:'nearby departure procedure';
+const hSrc=o=>o?(o.n?' · from your past clearances':' · from FAA low-altitude routes'):'';
 function routePads(){const s0=qk;if(/^[VTJQ]\d/.test(qf))qk='awy';try{return routePads0()}finally{qk=s0}}
 function routePads0(){
  const {pos,pend,done,dest}=where();BP=pos;let h='';
@@ -319,7 +359,7 @@ function routePads0(){
   const sn=new Map();destStars().forEach(([n,s])=>Object.entries(s.t).forEach(([tn,pts])=>{const id=N.P[pts[0]]?.[0];if(id)sn.set(id,n)}));
   const pfrW=new Set();pfrList().filter(([dd,r])=>r[0]===lid(trip.from)).forEach(([dd,r])=>r[6].split(/\s+/).forEach(x=>pfrW.add(x)));
   const btnOf=x=>{const p=N.P[x.pi],mea=m[x.si]||0;return fixBtn(x.pi,`${Math.round(x.run)} nm${mea?' · MEA '+mea:''}${sn.has(p[0])?' · '+sn.get(p[0]):''}`,sn.has(p[0])?'st':'')};
-  if(qf){const mm=[];dirs.forEach(d=>d.pts.forEach(x=>{if(qm(N.P[x.pi][0]))mm.push(x)}));mm.sort((a,b)=>a.run-b.run);
+  if(qf){const mm=[],HAm=new Map(histNext(pend.aw)),hs=x=>(HAm.get(N.P[x.pi][0])||{s:0}).s;dirs.forEach(d=>d.pts.forEach(x=>{if(qm(N.P[x.pi][0]))mm.push(x)}));mm.sort((a,b)=>hs(b)-hs(a)||a.run-b.run);
    return h+`<div class="grp">On ${esc(pend.aw)}, starting with ${esc(qf)}</div><div class="pad lik">${mm.slice(0,24).map(btnOf).join('')||'<span class="sub">No point on '+esc(pend.aw)+' starts with '+esc(qf)+'.</span>'}</div>`}
   const e0=N.P[seq[e]],ex0=(dest[0]-e0[1])*60,ey0=(dest[1]-e0[2])*60*Math.cos((dest[0]+e0[1])*Math.PI/360),eL=Math.hypot(ex0,ey0)||1;
   const exCor=pi=>{const p=N.P[pi],x=(p[1]-e0[1])*60,y=(p[2]-e0[2])*60*Math.cos((p[1]+e0[1])*Math.PI/360);return Math.abs(x*ey0-y*ex0)/eL<=20};
@@ -327,7 +367,10 @@ function routePads0(){
    if(isFiled(id)||pfrW.has(id)||sn.has(id)||(onAw[x.pi]||[]).length>1||N.P[x.pi][3]==='N'||k===d.pts.length-1)good.push([x,di])}));
   const rank=([x,di])=>{const id=N.P[x.pi][0];return (isFiled(id)?0:pfrW.has(id)?1:sn.has(id)?2:N.P[x.pi][3]==='N'?3:4)+di*2.5+(x.dd>startD?1.5:0)};
   const top=good.sort((a,b)=>rank(a)-rank(b)||a[0].run-b[0].run).slice(0,6).map(g=>g[0]).sort((a,b)=>a.run-b.run);
-  h+=`<div class="grp">Exit fix on ${esc(pend.aw)}</div><p class="sub" style="margin:0">Type the first letter of the exit fix.</p>`;
+  const HA=histNext(pend.aw),ptsAll=dirs.flatMap(d=>d.pts);let fx=null,fo=null;
+  for(const [n,o] of HA){const x=ptsAll.find(y=>N.P[y.pi][0]===n);if(x&&(o.n||x.dd<startD)){fx=x;fo=o;break}}
+  if(!fx&&good.length)fx=good[0][0];
+  h+=fx?`<div class="grp">Most likely exit off ${esc(pend.aw)}${hSrc(fo)}</div><div class="pad lik">${btnOf(fx).replace('</small>',(fo?' · '+hLbl(fo):'')+'</small>')}</div><p class="sub" style="margin:6px 0 0">Or type the first letter of the exit fix.</p>`:`<div class="grp">Exit fix on ${esc(pend.aw)}</div><p class="sub" style="margin:0">Type the first letter of the exit fix.</p>`;
   const tot=dirs.reduce((t,d)=>t+d.pts.length,0);
   h+=`<details class="more"${moreOpen?' open':''}><summary>More: all ${tot} points on ${esc(pend.aw)}</summary>${dirs.map(d=>`<div class="grp" style="margin-top:8px">Toward ${esc(d.end)}</div><div class="pad">${d.pts.map(btnOf).join('')}</div>`).join('')}</details>`;
   return h;
@@ -417,17 +460,29 @@ function routePads0(){
  const topK=likely.filter(k=>k&&items.has(k)&&kOk(k)).slice(0,6);
  if(qk)[...items.entries()].filter(([k])=>kOk(k)&&!topK.includes(k)).sort((a,b)=>a[1].d-b[1].d).forEach(([k])=>{if(topK.length<6)topK.push(k)});
  const top=topK.map(k=>items.get(k)).sort((a,b)=>a.d-b.d);
+ // first option: what ATC cleared you to next last time from here; else the best of filed route, FAA preferred, arrival, ranker
+ const lastV=[...st.R].reverse().find(t=>t.k!=='txt'),HN=histNext(lastV?lastV.v:null),HS=new Map(HN);let firstH='',fromH=null;
+ // four most likely, left to right: FAA routes first, then filed route / arrival / ranker picks
+ let nTry=0;const fk=[],fh=[],addF=(k,h)=>{if(fh.length<4&&!fk.includes(k)){fk.push(k);fh.push(h.replace(/(<small>[^<]*?) \u00b7 [^<]*<\/small>/,'$1</small>'))}};
+ for(const [n,o] of HN){if(fh.length>=4||++nTry>40)break;if(n[0]==='#'){if(n==='#'+lid(trip.to)&&qk!=='awy')addF('dst',`<button class="b st" data-a="dst" data-v="${esc(trip.to)}">${esc(trip.to)}<small>destination · ${hLbl(o)}</small></button>`);continue}
+  if(!o.n&&N.S[n]&&!destStars().some(([x])=>x===n))continue;
+  if(!o.n&&N.D[n]&&(st.R.length||!N.D[n].a.includes(lid(trip.from))))continue;
+  const k=resolveTok(n,hLbl(o));if(!(k&&k[0]!=='t'&&items.has(k)&&kOk(k)))continue;
+  if(!o.n&&k[0]==='f'){const pi=+k.slice(1),p=N.P[pi];if(toD(p[1],p[2])>=here-2||dpt(pi)>150)continue}
+  addF(k,items.get(k).html())}
+ [...likely.filter(k=>k&&k[0]!=='~'),...topK,...RANK.map(x=>x.k)].forEach(k=>{if(fh.length<4&&items.has(k)&&kOk(k))addF(k,items.get(k).html())});
+ firstH=fh.join('');
  if(qf){
   const FL=(USE[trip.from]||{}).R||{},C=new Map(),qm0=n=>n.startsWith(qf),loop=lid(trip.from)===lid(trip.to);
   const addC=(name,key,html)=>{const o=C.get(name);if(!o||key<o.key)C.set(name,{key,html})};
   if(qk!=='awy')N.P.forEach((p,i)=>{if((p[3]==='I'&&here>80)||i===pos.pi||usedPi.has(i)||!qm(p[0]))return;const d=dpt(i),n=p[0];
    const near=d<200&&(loop||toD(p[1],p[2])<here+25),always=(isFiled(n)||FL[n]||conn.has(i))&&d<400;if(!near&&!always)return;
-   let k=d+Math.min(pathXt(i),xtOf(i))*1.5;if(isFiled(n))k-=1000;else if(FL[n])k-=500;else if(conn.has(i))k-=200;if(!qm0(n))k+=150;
-   const tg=[];if(p[3]==='N')tg.push('VOR');if(isFiled(n))tg.push('flight plan');else if(FL[n])tg.push('flown before');if(conn.has(i)&&!isFiled(n))tg.push('on airway');if(af.has(i))tg.push(af.get(i));
+   let k=d+Math.min(pathXt(i),xtOf(i))*1.5;if(isFiled(n))k-=1000;else if(conn.has(i))k-=200;if(!qm0(n))k+=150;const hb=HS.get(n);if(hb)k-=(hb.n?3000:300)+hb.s*20;
+   const tg=[];if(hb)tg.push(hLbl(hb));if(p[3]==='N')tg.push('VOR');if(isFiled(n))tg.push('flight plan');if(conn.has(i)&&!isFiled(n))tg.push('on airway');if(af.has(i))tg.push(af.get(i));
    addC(n,k,fixBtn(i,Math.round(d)+' nm'+(tg.length?' · '+tg.join(' · '):''),af.has(i)?'st':''))});
   if(qk!=='fix'){Object.keys(N.AW).filter(a=>a.startsWith(qf)).forEach(a=>{const e=entryIdx(a,pos),ep=N.AW[a][e],d=ep===pos.pi?0:dpt(ep);
     if(d>150||(d>0&&toD(N.P[ep][1],N.P[ep][2])>=here+10))return;
-    addC(a,(isFiled(a)?-1000:0)+d+(d?Math.min(pathXt(ep),xtOf(ep)):0),tagBtn('awy',a,`${Math.round(d)} nm · ${lowAw(a)?'victor/T airway':'jet/Q route'}${d?' · join at '+N.P[ep][0]:''}${isFiled(a)?' · flight plan':''}`,'aw',`data-e="${e}"`))});
+    addC(a,(HS.has(a)?-(HS.get(a).n?3000:300)-HS.get(a).s*20:0)+(isFiled(a)?-1000:0)+d+(d?Math.min(pathXt(ep),xtOf(ep)):0),tagBtn('awy',a,`${Math.round(d)} nm · ${lowAw(a)?'victor/T airway':'jet/Q route'}${d?' · join at '+N.P[ep][0]:''}${isFiled(a)?' · flight plan':''}`,'aw',`data-e="${e}"`))});
    destStars().filter(([n])=>n.startsWith(qf)).forEach(([n])=>addC(n,isFiled(n)?-1000:40,tagBtn('star',n,'arrival','st')));
    sids.filter(n=>n.startsWith(qf)).forEach(n=>addC(n,-50,tagBtn('sid',n,'departure procedure','st')))}
   if(qk!=='awy'&&qf.length>=2)for(const k in N.A){const lb=aptLbl(k);if(!(lb.startsWith(qf)||k.startsWith(qf))||k===lid(trip.to)||k===lid(trip.from))continue;const a=N.A[k],d=nm(a[0],a[1],pos.la,pos.lo);if(d>200||(!loop&&toD(a[0],a[1])>=here+25))continue;
@@ -440,6 +495,7 @@ function routePads0(){
    for(const [i,d] of any){if(sn.has(N.P[i][0]))continue;sn.add(N.P[i][0]);out.push(fixBtn(i,Math.round(d)+' nm'));if(out.length>=8)break}
    h+=`<div class="grp">Nothing nearby starts with ${esc(qf)}. Nearest anywhere:</div><div class="pad lik">${out.join('')||'<span class="sub">No match in the data.</span>'}</div>`}
   return h}
+ if(firstH)h+=`<div class="grp">Most likely next</div><div class="pad lik lik4">${firstH}</div>`;
  if(sids.length&&qk!=='fix')h+=`<div class="grp">Departure procedures (SIDs) at ${esc(trip.from)}</div><div class="pad lik">${sids.map(n=>tagBtn('sid',n,'departure procedure','st')).join('')}</div>`;
  const lastT=st.R[st.R.length-1],NX={'radar vectors':['direct','then as filed'],'fly runway heading':['radar vectors','direct'],'fly heading ___':['radar vectors','direct']},nx=lastT&&lastT.k==='txt'&&NX[lastT.v.toLowerCase()];
  if(nx)h+=`<div class="grp">Usually next</div><div class="pad lik">${nx.map(p=>`<button class="b" data-a="txt" data-v="${p}">${p}</button>`).join('')}</div>`;
@@ -464,7 +520,7 @@ function render(){
  const ua=usual('A'),ux=usual('X');
  $('padA').innerHTML=A.map(t=>btn(t,'A',st.A===t,t===ua?'usual':'')).join('')+(st.A&&!A.includes(st.A)?btn(st.A,'A',true):'');
  $('padX').innerHTML=X.map(t=>btn(t,'X',st.X===t,t===ux?'usual':'')).join('')+(st.X&&!X.includes(st.X)?btn(st.X,'X',true):'');
- const F=[...(FPRE[trip.from]||[])];((FQ&&FQ[lid(trip.from)])||[]).forEach(([f,t,l])=>{if(!F.some(x=>x[0]===f))F.push([f,l])});const uf0=0,uf=Object.entries(U.F||{}).sort((a,b)=>b[1]-a[1]).map(x=>x[0]).filter(f=>!F.some(x=>x[0]===f)).slice(0,3),ufu=usual('F');
+ const F=[...(FPRE[trip.from]||[])];((FQ&&FQ[lid(trip.from)])||[]).forEach(([f,t,l])=>{if(!F.some(x=>x[0]===f))F.push([f,l])});const uf0=0,uf=[],ufu='';// frequencies you type are practice: never saved or suggested
  $('padF').innerHTML=F.map(([f,n])=>btn(f,'F',st.F===f,f===ufu?n+' · usual':n)).join('')+uf.map(f=>btn(f,'F',st.F===f,f===ufu?'usual':'used before')).join('')+(st.F&&!F.some(f=>f[0]===st.F)&&!uf.includes(st.F)?btn(st.F,'F',true):'');
  $('padV').innerHTML=V.map(t=>btn(t,'V',st.V.includes(t))).join('');
  $('sq').textContent=(st.T+'____').slice(0,4).split('').join(' ');
@@ -493,7 +549,7 @@ function render(){
  ls.set('ifrpad-cur',{v:SAVEV,st,cur});vcTick();paintCats();
 }
 function openRB(){const ch=ROWS.some(r=>/class="chg"/.test(r[1]));$('rbmBody').innerHTML=`<p class="hint">Tap each line as you read it back.${ch?' Amber = not in your filed route.':''}</p>`+ROWS.map(([L,v,ph])=>`<div class="ln${TICK.has(L)?' tk':''}" data-tick="${L}"><b>${TICK.has(L)?'✓':L}</b><span>${v||ph}</span></div>`).join('');$('rbm').classList.add('on');try{document.activeElement.blur()}catch(e){}}
-function saveClr(){if(!rbPlain)return;const L=ls.get('ifrpad-saved',[]);if(L[0]&&L[0].txt===rbPlain)return;L.unshift({t:Date.now(),from:trip.from,to:trip.to,filed:trip.filed,st:JSON.stringify(st),txt:rbPlain});ls.set('ifrpad-saved',L.slice(0,20));renderSaved()}
+function saveClr(){if(!rbPlain)return;const L=ls.get('ifrpad-saved',[]);if(L[0]&&L[0].txt===rbPlain)return;L.unshift({t:Date.now(),from:trip.from,to:trip.to,filed:trip.filed,st:JSON.stringify(st),txt:rbPlain});ls.set('ifrpad-saved',L.slice(0,20));const H=ls.get('ifrpad-rhist',[]);H.unshift({t:L[0].t,from:trip.from,to:trip.to,seq:routeSeq(st.R,trip.to)});ls.set('ifrpad-rhist',H.slice(0,300));renderSaved()}
 function renderSaved(){const L=ls.get('ifrpad-saved',[]);$('savedList').innerHTML=L.length?L.map((x,i)=>`<button class="b" data-load="${i}" style="display:block;width:100%;text-align:left;margin-top:6px">${esc(x.from)} → ${esc(x.to)}<small>${esc(new Date(x.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(x.txt)}</small></button>`).join(''):'<p class="sub">Finished clearances are saved here automatically. Tap one to load it.</p>'}
 function goSec(id){const el=$(id);if(!el)return;const h=document.querySelector('.strip').offsetHeight;window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-h-10,behavior:'smooth'})}
 function loadFiled(){const skip=[trip.from,trip.to,lid(trip.from),lid(trip.to),'DCT'];
@@ -501,7 +557,7 @@ function loadFiled(){const skip=[trip.from,trip.to,lid(trip.from),lid(trip.to),'
   if(N.AW[v])st.R.push({k:'awy',v,e:entryIdx(v,pos)});else if(N.S[v])st.R.push({k:'star',v});else if(N.D[v])st.R.push({k:'sid',v});
   else{let bi=-1,bd=1e9;N.P.forEach((p,i)=>{if(p[0]===v){const d=nm(p[1],p[2],pos.la,pos.lo);if(d<bd){bd=d;bi=i}}});st.R.push(bi>=0?{k:'fix',pi:bi,v}:{k:'txt',v})}}
  if(!where().done)st.R.push({k:'dst',v:trip.to})}
-const USE=ls.get('ifrpad-use',{});
+const USE=ls.get('ifrpad-use',{});{let ch=0;for(const k in USE)if(USE[k]&&USE[k].F){delete USE[k].F;ch=1}if(ch)ls.set('ifrpad-use',USE)}
 const bump=(k,v)=>{if(!v||!trip.from)return;const a=USE[trip.from]=USE[trip.from]||{},o=a[k]=a[k]||{};o[v]=(o[v]||0)+1;ls.set('ifrpad-use',USE)};
 $('keys').innerHTML=[1,2,3,4,5,6,7,0,'⌫'].map(k=>`<button class="b big" data-a="T" data-v="${k}">${k}</button>`).join('');
 document.addEventListener('toggle',e=>{if(e.target.classList&&e.target.classList.contains('more'))moreOpen=e.target.open},true);
@@ -518,7 +574,7 @@ document.addEventListener('click',e=>{
  else if(a==='C')st.C=st.C===v?'':v;
  else if(a==='A'){st.A=st.A===v?'':v;bump('A',st.A)}
  else if(a==='X'){st.X=st.X===v?'':v;bump('X',st.X)}
- else if(a==='F'){st.F=st.F===v?'':v;bump('F',st.F)}
+ else if(a==='F'){st.F=st.F===v?'':v}
  else if(a==='V')st.V=st.V.includes(v)?st.V.filter(x=>x!==v):[...st.V,v];
  else if(a==='T'){if(v==='⌫')st.T=st.T.slice(0,-1);else if(st.T.length<4)st.T+=v}
  else hist.pop();
@@ -576,44 +632,159 @@ function extractRoute(text){const T=String(text).toUpperCase().replace(/[^A-Z0-9
  if(!N)return T;const isA=x=>/^K[A-Z0-9]{3}$/.test(x)&&apt(x);let i=T.findIndex(isA),j=-1;for(let k=T.length-1;k>i;k--)if(isA(T[k])){j=k;break}
  return i>=0&&j>i?T.slice(i,j+1):T}
 $('pasteRoute').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(!t)return;$('filed').value=extractRoute(t).join(' ');$('filed').dispatchEvent(new Event('change'))}catch(e){$('tripNote').textContent='Clipboard blocked here: long-press the route box and choose Paste.'}};
-// voice
-const PHO={alpha:'A',alfa:'A',bravo:'B',charlie:'C',delta:'D',echo:'E',foxtrot:'F',golf:'G',hotel:'H',india:'I',juliet:'J',juliett:'J',kilo:'K',lima:'L',mike:'M',november:'N',oscar:'O',papa:'P',quebec:'Q',romeo:'R',sierra:'S',tango:'T',uniform:'U',victor:'V',whiskey:'W',xray:'X',yankee:'Y',zulu:'Z',zero:'0',one:'1',two:'2',three:'3',tree:'3',four:'4',five:'5',fife:'5',six:'6',seven:'7',eight:'8',nine:'9',niner:'9'};
-const STOP=new Set('and then the to via cleared airport climb maintain expect after departure minutes ten squawk contact frequency on of a an at is for heading runway fly'.split(' '));
-function parseSpeech(raw){
- let s=' '+raw.toLowerCase().replace(/x-ray/g,'xray').replace(/[,?!;:]/g,' ').split(/\s+/).filter(Boolean).map(x=>PHO[x]||x).join(' ')+' ';
- for(let k=0;k<6;k++)s=s.replace(/(\d)\s+(?=\d)/g,'$1').replace(/(\d)\s*(?:point|decimal|\.)\s*(?=\d)/g,'$1.');
- for(let k=0;k<6;k++)s=s.replace(/\b([A-Z])\s+(?=[A-Z]\b)/g,'$1');
- s=s.replace(/\b([VTJQ])\s*(\d{1,3})\b/g,'$1$2');
- const got=[];let m;
- if(/cleared to/.test(s)&&trip.to){st.C=trip.to;got.push('C')}
- m=s.match(/squawk\D*?\b([0-7]{4})\b/);if(m){st.T=m[1];got.push('T')}
- m=s.match(/(?:climb|maintain)[a-z ]*?\b(\d{1,2})\s*thousand(?:\s*(\d)\s*hundred)?/);if(m){st.A=String(+m[1]*1000+(m[2]?+m[2]*100:0));got.push('A')}else{m=s.match(/(?:climb|maintain)[a-z ]*?\b(\d{4,5})\b/);if(m){st.A=m[1];got.push('A')}}
- m=s.match(/expect\s+(?:flight level\s+(\d{2,3}))?/);if(m&&m[1]){st.X='FL'+m[1];got.push('A')}else{m=s.match(/expect[a-z ]*?\b(\d{1,2})\s*thousand/)||s.match(/expect[a-z ]*?\b(\d{4,5})\b/);if(m){st.X=m[0].includes('thousand')?String(+m[1]*1000):m[1]}}
- m=s.match(/\b(1[1-3]\d\.\d{1,3})\b/);if(m){st.F=m[1];got.push('F')}
- let seg=s.split(/\b(?:climb|maintain|expect|departure frequency|squawk|contact)\b/)[0];
- seg=seg.replace(/^.*?cleared to\s+/,'').replace(/^(?:the\s+)?[a-z ]*?(?:airport|via)\s+/,'').replace(/^via\s+/,'');
- const toks=seg.match(/radar vectors|fly runway heading|runway heading|then as filed|as filed|direct|[A-Za-z0-9]+/g)||[];let nr=0;
- for(const t of toks){const lt=t.toLowerCase(),U=t.toUpperCase(),{pos}=where();if(!pos)break;
-  if(['radar vectors','fly runway heading','runway heading','then as filed','as filed','direct'].includes(lt)){st.R.push({k:'txt',v:lt==='runway heading'?'fly runway heading':lt});nr++;continue}
-  if(U===trip.to||U===lid(trip.to)){st.R.push({k:'dst',v:trip.to});nr++;continue}
-  if(/\d/.test(U)&&N.AW[U]){st.R.push({k:'awy',v:U,e:entryIdx(U,pos)});nr++;continue}
-  if(N.S[U]){st.R.push({k:'star',v:U});nr++;continue}
-  if(STOP.has(lt)||U.length<3)continue;
-  let bi=-1,bd=400;N.P.forEach((p,i)=>{if(p[0]===U&&p[3]!=='I'){const d=nm(p[1],p[2],pos.la,pos.lo);if(d<bd){bd=d;bi=i}}});
-  if(bi<0&&U.length>=4){const sk=skel(U);bd=250;N.P.forEach((p,i)=>{if(p[3]!=='I'&&p[0][0]===U[0]&&skel(p[0])===sk){const d=nm(p[1],p[2],pos.la,pos.lo);if(d<bd){bd=d;bi=i}}})}
-  if(bi>=0){st.R.push({k:'fix',pi:bi,v:N.P[bi][0]});nr++}}
- if(nr)got.push('R');return got}
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null,heard='';
+// voice v2 (Joe 12-08: "listen to ATC to copy a clearance and fill in every section, all CRAFT items it hears").
+// One parser for every way words arrive: the mic in the home-screen app (Safari/Chrome speech recognition), Claude's own dictation
+// (claude.ai in Chrome / Claude desktop: the `dictation` capability), or text typed, pasted or dictated with the keyboard's mic.
+// Words -> tokens (digits, phonetic letters, words) -> C (limit: airport ident or name, fix), R (vectors, headings, SIDs, fixes, airways,
+// airports, STARs, as filed), A (climb and maintain, expect), F (departure frequency), T (squawk), release / void time.
+// While listening, each settled phrase re-fills from the state saved when listening began, so the pad fills as ATC talks; one Undo
+// takes it all back. Nothing is guessed silently: the strip lists what was filled and what was not heard.
+const PHO={alpha:'A',alfa:'A',bravo:'B',charlie:'C',delta:'D',echo:'E',foxtrot:'F',golf:'G',hotel:'H',india:'I',juliet:'J',juliett:'J',kilo:'K',lima:'L',mike:'M',november:'N',oscar:'O',papa:'P',quebec:'Q',romeo:'R',sierra:'S',tango:'T',uniform:'U',victor:'V',whiskey:'W',whisky:'W',xray:'X',yankee:'Y',zulu:'Z'};
+const DIGW={zero:'0',oh:'0',one:'1',two:'2',three:'3',tree:'3',four:'4',five:'5',fife:'5',six:'6',seven:'7',eight:'8',nine:'9',niner:'9',ten:'10',eleven:'11',twelve:'12'};
+const VSKIP=new Set('the a an and then to via intersection vor vortac tacan ndb waypoint fix airport field regional municipal international of at on for cleared clearance is as'.split(' '));
+const VCUE=new Set(['climb','maintain','expect','squawk','contact','hold','void','released','release']);
+function vTok(raw){
+ const s=String(raw).toLowerCase().replace(/x-ray/g,'xray').replace(/(\d),(?=\d{3}\b)/g,'$1').replace(/(\d)\.(\d)/g,'$1 point $2').replace(/(\d)([a-z])/g,'$1 $2').replace(/([a-z])(\d)/g,'$1 $2').replace(/[^a-z0-9]+/g,' ').trim();
+ return s?s.split(' ').map(w=>/^\d+$/.test(w)?{t:'n',v:w}:DIGW[w]?{t:'n',v:DIGW[w]}:PHO[w]?{t:'l',v:PHO[w],w}:{t:'w',v:w}):[]}
+const isW=(T,i,...ws)=>ws.every((w,k)=>T[i+k]&&T[i+k].t==='w'&&T[i+k].v===w);
+const findW=(T,w,from=0)=>{for(let i=from;i<T.length;i++)if(T[i].t==='w'&&T[i].v===w)return i;return -1};
+// altitude after a cue: 3000 / 3,000 / three thousand / one zero thousand / five thousand five hundred
+function vAlt(T,i){while(T[i]&&T[i].t==='w'&&/^(and|maintain|to|at|climb|expect|of|altitude)$/.test(T[i].v))i++;
+ const t=T[i];if(!t||t.t!=='n')return null;
+ if(t.v.length>=4&&!(T[i+1]&&T[i+1].t==='w'&&T[i+1].v==='thousand')){const v=+t.v;return v>=1000&&v<=17999?String(v):null}
+ let d='',j=i;while(T[j]&&T[j].t==='n'&&d.length<2){d+=T[j].v;j++}
+ if(!(T[j]&&T[j].t==='w'&&T[j].v==='thousand'))return null;let v=+d*1000;j++;
+ if(T[j]&&T[j].t==='n'&&T[j].v.length===1&&T[j+1]&&T[j+1].t==='w'&&T[j+1].v==='hundred')v+=+T[j].v*100;
+ return v>=1000&&v<=17999?String(v):null}
+// frequency: 125.95 / one two five point niner five / one two five niner five (no "point")
+function vFreq(T,i,strict){if(!strict)while(T[i]&&T[i].t==='w'&&!/^(point|decimal)$/.test(T[i].v)&&!VCUE.has(T[i].v))i++;
+ let a='',b='',j=i,pt=false;
+ while(T[j]){const t=T[j];if(t.t==='n'){if(pt){if(b.length+t.v.length>3)break;b+=t.v}else{if(a.length+t.v.length>6)break;a+=t.v}j++}else if(t.t==='w'&&/^(point|decimal)$/.test(t.v)&&!pt&&a.length===3){pt=true;j++}else break}
+ if(strict&&!pt)return null;
+ if(!pt&&/^1[1-3]\d\d{1,3}$/.test(a)){b=a.slice(3);a=a.slice(0,3)}
+ if(!/^1[1-3]\d$/.test(a)||!/^\d{1,3}$/.test(b))return null;const f=+(a+'.'+b);return f>=118&&f<137?a+'.'+b:null}
+function vDigits(T,i,n){let d='';while(T[i]&&T[i].t==='n'&&d.length<n){d+=T[i].v;i++}return d}
+// airports by spoken name (FAA names, then private fields), nearest to the trip
+let VIDX=null;
+const vNorm=s=>String(s).toLowerCase().replace(/\b(intl|international|rgnl|regional|muni|municipal|county|co|airport|field|fld|arpt|executive|exec|memorial|mem|air park|airpark|the)\b/g,' ').replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+function vAptByName(words,pos,maxNm){const q=vNorm(words.join(' '));if(q.length<4||!N)return null;
+ if(!VIDX||VIDX.N!==N||VIDX.to!==trip.to){const L=[];for(const k in N.A)if(!/^K[A-Z]{3}$/.test(k)||!N.A[k.slice(1)])L.push([' '+vNorm(N.A[k][2]||'')+' ',k,N.A[k][0],N.A[k][1]]);
+  const tp=trip.to&&!N.A[trip.to]&&!N.A[lid(trip.to)]?apt(trip.to):null;if(tp)L.push([' '+vNorm(tp[2]||'')+' ',trip.to,tp[0],tp[1]]);VIDX={N,to:trip.to,L}}
+ const f=pos?[pos.la,pos.lo]:(apt(trip.from)||apt(trip.to)||[0,0]);let best=null,bd=maxNm||1e9;
+ for(const [n,k,la,lo] of VIDX.L){if(n.length<3||!n.includes(' '+q+' '))continue;const d=nm(la,lo,f[0],f[1]);if(d<bd){bd=d;best=k}}
+ return best?aptLbl(best):null}
+const vAptId=s=>{if(!N||!s)return null;const k=N.A[s]?s:N.A[lid(s)]?lid(s):(PRIV&&(PRIV[s]?s:PRIV[lid(s)]?lid(s):null));return k?aptLbl(k):null};
+const vVorOf=ap=>{const a=apt(ap),L=lid(ap);if(!a||!L)return -1;let bi=-1;N.P.forEach((p,i)=>{if(p[0]===L&&p[3]==='N'&&nm(p[1],p[2],a[0],a[1])<=15)bi=i});return bi};
+const vIsDest=id=>!!id&&!!trip.to&&(id===trip.to||lid(id)===lid(trip.to));
+// a fix by name near where the route is now; fuzzy (sound-alike) only for 5-letter words within 120 nm
+function vFix(U,pos,fuzzy){let bi=-1,bd=400;N.P.forEach((p,i)=>{if(p[0]===U&&p[3]!=='I'&&p[3]!=='R'){const d=pos?nm(p[1],p[2],pos.la,pos.lo):0;if(d<bd){bd=d;bi=i}}});
+ if(bi<0&&fuzzy&&U.length>=5){const sk=skel(U);if(sk.length>=3){bd=120;N.P.forEach((p,i)=>{if(p[3]==='F'&&p[0].length===5&&p[0][0]===U[0]&&skel(p[0])===sk){const d=pos?nm(p[1],p[2],pos.la,pos.lo):0;if(d<bd){bd=d;bi=i}}})}}
+ return bi}
+function vProc(name,dig,T2){const k=(name+dig).toUpperCase();if(T2[k])return k;const sk=skel(name.toUpperCase());return Object.keys(T2).find(x=>x.endsWith(dig)&&x[0]===k[0]&&skel(x.slice(0,-1))===sk)||null}
+function vParse(raw){
+ const T=vTok(raw),got=[],miss=[];if(!T.length||!N)return{got,miss,T};
+ const cue=i=>{const t=T[i];if(!t||t.t!=='w')return false;if(VCUE.has(t.v))return true;
+  if(t.v==='departure'){const nx=T[i+1];return !!nx&&(nx.t==='n'||(nx.t==='w'&&/^(frequency|control|on|is)$/.test(nx.v)))&&!(i>0&&T[i-1].t==='n'&&T[i-2]&&T[i-2].t!=='n')}
+  return false};
+ // C: cleared to <limit>
+ let ci=-1;for(let i=0;i<T.length-1;i++)if(T[i].t==='w'&&T[i].v==='cleared'&&isW(T,i+1,'to')){ci=i+2;break}
+ let ri=-1;
+ if(ci>=0){let j=ci;const L=[],W=[];while(T[j]&&T[j].t==='w'&&T[j].v==='the')j++;
+  while(T[j]&&!cue(j)&&!(T[j].t==='w'&&/^(via|radar|fly|direct|then|as|vectors|heading)$/.test(T[j].v))){if(T[j].t==='l')L.push(T[j].v);else if(T[j].t==='w'&&!VSKIP.has(T[j].v))W.push(T[j].v);else if(T[j].t==='n')break;j++;if(T[j-1]&&T[j-1].t==='w'&&T[j-1].v==='airport')break}
+  ri=j;let lim=null;const id=L.join(''),isVor=T.slice(ci,j).some(t=>t.t==='w'&&/^(vor|vortac|tacan)$/.test(t.v));
+  if(!id&&W.length===1&&/^[a-z0-9]{3,4}$/.test(W[0])&&vAptId(W[0].toUpperCase())){lim=vAptId(W[0].toUpperCase())}
+  if(id.length>=3){lim=vAptId(id)||(N.P.some(p=>p[0]===id)?id:null)}
+  if(!lim&&W.length){lim=vAptByName(W)||vAptByName(W.slice(0,2))||vAptByName(W.slice(0,1));if(!lim&&W.length===1&&/^[a-z]{3,5}$/.test(W[0])&&N.P.some(p=>p[0]===W[0].toUpperCase()))lim=W[0].toUpperCase()}
+  if(lim&&isVor&&vAptId(lim)){const vi2=vVorOf(lim);if(vi2>=0)lim=N.P[vi2][0]}
+  if(lim&&vIsDest(lim)&&!isVor)lim=trip.to;
+  if(!lim&&trip.to){lim=trip.to;miss.push('limit name (set to your destination '+trip.to+')')}
+  if(lim){st.C=lim;got.push('C');
+   // after Clear (no To yet) an airport limit becomes the destination too; Undo puts To back (_to in the saved state)
+   if(!trip.to&&vAptId(lim)){trip.to=vAptId(lim);try{$('to').value=trip.to}catch(e){}ls.set('ifrpad-trip2',trip)}}}
+ // R: only after "cleared to <limit>" or "via" (never from the call sign), up to the first cue; a route already tapped in stays
+ // unless a route was heard
+ if(ri<0){const vv=findW(T,'via');if(vv>=0)ri=vv+1}
+ let re=T.length;if(ri>=0)for(let i=ri;i<T.length;i++)if(cue(i)){re=i;break}
+ const R0=st.R.slice();st.R.length=0;let i=ri<0?T.length:ri;const push2=(t)=>{st.R.push(t)};
+ while(i<re){const t=T[i],nx=T[i+1],{pos,done}=where();if(done||!pos)break;
+  if(t.t==='w'){const w=t.v;
+   if(w==='radar'&&nx&&nx.v==='vectors'){push2({k:'txt',v:'radar vectors'});i+=2;continue}
+   if(w==='vectors'){push2({k:'txt',v:'radar vectors'});i++;continue}
+   if((w==='fly'&&isW(T,i+1,'runway','heading'))||isW(T,i,'runway','heading')){push2({k:'txt',v:'fly runway heading'});i+=w==='fly'?3:2;continue}
+   if(w==='heading'||(w==='fly'&&isW(T,i+1,'heading'))){const j=w==='fly'?i+2:i+1,d=vDigits(T,j,3);if(/^\d{3}$/.test(d)&&+d<=360){push2({k:'txt',v:'fly heading '+d});let k=j;let n2=0;while(T[k]&&T[k].t==='n'&&n2<3){n2+=T[k].v.length;k++}i=k;continue}i++;continue}
+   if(w==='direct'){if(!(st.R.length&&st.R[st.R.length-1].v==='direct'))push2({k:'txt',v:'direct'});i++;continue}
+   if(w==='as'&&isW(T,i+1,'filed')){const th=st.R.length&&st.R[st.R.length-1].k!=='txt'||(i>0&&T[i-1].v==='then');push2({k:'txt',v:th?'then as filed':'as filed'});i+=2;continue}
+   if((w==='jay'||w==='jet'||w==='j'||w==='victor'||w==='v'||w==='t'||w==='q')&&nx&&nx.t==='n'){const aw=(w==='jay'||w==='jet'?'J':w[0].toUpperCase())+vDigits(T,i+1,3);if(N.AW[aw]){push2({k:'awy',v:aw,e:entryIdx(aw,pos)});i+=2;while(T[i]&&T[i].t==='n'&&i<re&&(aw.length<4))i++;continue}}
+   if(VSKIP.has(w)||w.length<3){i++;continue}
+   // SID / STAR: NAME <digit> departure|arrival
+   if(nx&&nx.t==='n'&&nx.v.length===1&&T[i+2]&&T[i+2].t==='w'&&/^(departure|arrival)$/.test(T[i+2].v)){const S2=T[i+2].v==='departure'?N.D:N.S,k=vProc(w,nx.v,S2);if(k){push2({k:T[i+2].v==='departure'?'sid':'star',v:k});i+=3;continue}}
+   // destination / airport by name (two words first), fix by name
+   const two=nx&&nx.t==='w'&&!VSKIP.has(nx.v)?vAptByName([w,nx.v],pos,300):null,one=two?null:vAptByName([w],pos,200);const ap=two||one;
+   const U=w.toUpperCase(),idA=/^[a-z0-9]{3,4}$/.test(w)?vAptId(U):null;
+   if(idA&&vIsDest(idA)){push2({k:'dst',v:trip.to});i++;break}
+   if(ap&&vIsDest(ap)){push2({k:'dst',v:trip.to});i+=two?2:1;break}
+   const fi=vFix(U,pos,true);
+   if(fi>=0&&N.P[fi][0]===U){push2({k:'fix',pi:fi,v:N.P[fi][0]});i++;continue}
+   if(ap){const vo=vVorOf(ap),pi=vo>=0?vo:aptPoint(ap);if(pi>=0){push2({k:'fix',pi,v:N.P[pi][0]});i+=two?2:1;continue}}
+   if(fi>=0){push2({k:'fix',pi:fi,v:N.P[fi][0],h:1});i++;continue}
+   i++;continue}
+  if(t.t==='l'){let j=i,id='';while(T[j]&&T[j].t==='l'&&j<re&&id.length<6&&!(id&&/^[VJTQ]$/.test(T[j].v)&&T[j+1]&&T[j+1].t==='n')){id+=T[j].v;j++}
+   // spelled letters that run together ("Delta Juliet Bravo Kilo …"): take the longest start that is a real fix or airport
+   if(id.length>2&&vFix(id,pos,false)<0&&!vAptId(id)){for(let n=Math.min(5,id.length-1);n>=2;n--){const s2=id.slice(0,n);if(vFix(s2,pos,false)>=0||vAptId(s2)){id=s2;j=i+n;break}}}
+   if(/^[VJTQ]$/.test(id[0])&&id.length===1&&T[j]&&T[j].t==='n'){const aw=id+vDigits(T,j,3);if(N.AW[aw]){push2({k:'awy',v:aw,e:entryIdx(aw,pos)});i=j+1;continue}}
+   if(T[j]&&T[j].t==='n'&&T[j].v.length===1&&T[j+1]&&T[j+1].t==='w'&&/^(departure|arrival)$/.test(T[j+1].v)){const S2=T[j+1].v==='departure'?N.D:N.S,k=vProc(id,T[j].v,S2);if(k){push2({k:T[j+1].v==='departure'?'sid':'star',v:k});i=j+2;continue}}
+   const ap=vAptId(id);if(ap&&vIsDest(ap)){push2({k:'dst',v:trip.to});i=j;break}
+   const fi=vFix(id,pos,false);if(fi>=0){push2({k:'fix',pi:fi,v:N.P[fi][0]});i=j;continue}
+   if(ap){const pi=aptPoint(ap);if(pi>=0){push2({k:'fix',pi,v:N.P[pi][0]});i=j;continue}}
+   i=j;continue}
+  i++}
+ if(st.R.length)got.push('R');else st.R.push(...R0);
+ // A: climb (and) maintain / maintain; X: expect
+ for(let k=0;k<T.length;k++){if(T[k].t==='w'&&(T[k].v==='maintain'||T[k].v==='climb')){const a=vAlt(T,k+1);if(a){st.A=a;got.push('A');break}}}
+ const xi=findW(T,'expect');if(xi>=0){const x=vAlt(T,xi+1);if(x){st.X=x;if(!got.includes('A'))got.push('A')}else miss.push('expect altitude')}
+ // F: departure frequency / contact … on
+ for(let k=0;k<T.length;k++){if(cue(k)&&(T[k].v==='departure'||T[k].v==='contact')){const f=vFreq(T,k+1);if(f){st.F=f;got.push('F');break}}}
+ if(!got.includes('F')){for(let k=0;k<T.length;k++)if(T[k].t==='n'&&(k===0||T[k-1].t!=='n')&&!(k>0&&T[k-1].v==='squawk')){const f=vFreq(T,k,true);if(f){st.F=f;got.push('F');break}}}
+ // T: squawk
+ const si=findW(T,'squawk');if(si>=0){const d=vDigits(T,si+1,4);if(/^[0-7]{4}$/.test(d)){st.T=d;got.push('T')}else miss.push('squawk code')}
+ // release / void
+ const hv=T.findIndex((t,k)=>isW(T,k,'hold','for','release'));if(hv>=0&&!st.V.includes('Hold for release')){st.V=[...st.V.filter(v=>v!=='Released'),'Hold for release'];got.push('V')}
+ const rl=T.findIndex((t,k)=>t.t==='w'&&(t.v==='released'||(t.v==='release'&&!(k>1&&T[k-1].v==='for'&&T[k-2].v==='hold')&&!isW(T,k+1,'time'))));
+ if(rl>=0&&hv<0&&!st.V.includes('Released')){st.V=[...st.V.filter(v=>v!=='Hold for release'),'Released'];got.push('V')}
+ const vi=findW(T,'void');if(vi>=0){let k=vi+1;while(T[k]&&T[k].t==='w'&&/^(if|not|off|by|time|at|is)$/.test(T[k].v))k++;const d=vDigits(T,k,4);
+  if(/^([01]\d|2[0-3])[0-5]\d$/.test(d)){st.vt=d;if(!st.V.includes('Clearance void if not off by'))st.V=[...st.V,'Clearance void if not off by'];got.push('V')}else miss.push('void time')}
+ if(ci>=0)for(const [L,n] of [['C','clearance limit'],['R','route'],['A','altitude'],['F','departure frequency'],['T','squawk']])if(!got.includes(L)&&!miss.some(m=>m.startsWith(n)))miss.push(n);
+ return{got:[...new Set(got)],miss,T}}
+function parseSpeech(raw){return vParse(raw).got}
+// apply a transcript on top of the state saved when listening/typing began (so re-parsing a longer transcript never doubles up)
+let vSnap=null;
+function vApply(text,final){if(!N)return;if(vSnap===null){vSnap=JSON.stringify({...st,_to:trip.to});hist.push(vSnap);TICK.clear()}
+ {const o=JSON.parse(vSnap);if(trip.to!==o._to){trip.to=o._to;try{$('to').value=o._to}catch(e){}ls.set('ifrpad-trip2',trip)}delete o._to;Object.assign(st,o)}const r=vParse(text);cur='';render();
+ const nm2={C:'clearance limit',R:'route',A:'altitude',F:'frequency',T:'squawk',V:'release/void'};
+ $('voice').innerHTML=`${final?'Heard':'Hearing'}: <b>${esc(text.trim())}</b>${r.got.length?`<br><span class="vok">Filled ${r.got.map(g=>nm2[g]).join(', ')}.</span>`:''}${final&&r.miss.length?`<br><span class="vno">Not heard: ${esc(r.miss.join(', '))}. Tap ${r.miss.length>1?'them':'it'} in.</span>`:''}${final?'<br>Check every item and read back. Undo takes it all back.':''}`;
+ if(final){if(!r.got.length)hist.pop();vSnap=null}
+ return r}
+// microphone: the page's own speech recognition (home-screen app, Safari, Chrome), else Claude's dictation, else the type box
+const SR=(()=>{try{return window.claude?null:(window.SpeechRecognition||window.webkitSpeechRecognition||null)}catch(e){return null}})();let rec=null,heard='',DICT=null,dState='idle';
+if(window.claude&&window.claude.use)window.claude.use('dictation').then(d=>{if(!d)return;DICT=d;
+ d.onPartial(({text})=>{if(dState!=='idle'&&text)vApply(heard+' '+text,false)});
+ d.onFinal(({text})=>{heard=(heard+text);vApply(heard,false)});
+ d.onState(({state,reason})=>{dState=state;const on=state!=='idle';$('mic').classList.toggle('rec',on);$('mic').innerHTML=on?'■ Stop':'&#127908;';
+  if(state==='idle'){if(heard.trim())vApply(heard,true);else if(reason&&!/stopped|viewer_stopped|hidden/.test(reason))$('voice').textContent='Voice stopped: '+(reason==='not_granted'?'microphone not allowed for this pad (Permissions menu).':reason.replace(/_/g,' '))+'. You can type or paste the clearance instead (✎).'}})}).catch(()=>{});
 $('mic').onclick=()=>{
- if(!SR){$('voice').innerHTML='Voice needs speech recognition, which this browser doesn\'t offer here. Try opening the pad in Safari or Chrome.';return}
+ if(DICT){if(dState!=='idle'){DICT.stop().catch(()=>{});return}heard='';vSnap=null;DICT.start().catch(e=>{if(e&&e.code&&!/stopped/.test(e.code))$('voice').textContent='Voice could not start: '+String(e.code).replace(/_/g,' ')+'. Type or paste the clearance instead (✎).'});$('voice').textContent='Listening… say or play the clearance.';return}
+ if(!SR){vBox(true);$('voice').innerHTML='This view can\'t use the microphone (the Claude app blocks it). Tap the box and use your <b>keyboard\'s mic</b>, or paste the clearance; the home-screen app can listen directly.';return}
  if(rec){rec.stop();return}
- heard='';rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
- rec.onresult=e=>{let fin='',tmp='';for(const r of e.results)(r.isFinal?(fin+=r[0].transcript+' '):(tmp+=r[0].transcript));heard=fin;$('voice').innerHTML='Listening: <b>'+esc(fin+tmp)+'</b>'};
+ heard='';vSnap=null;rec=new SR();rec.lang='en-US';rec.continuous=true;rec.interimResults=true;
+ rec.onresult=e=>{let fin='',tmp='';for(const r of e.results)(r.isFinal?(fin+=r[0].transcript+' '):(tmp+=r[0].transcript));heard=fin;if((fin+tmp).trim())vApply(fin+tmp,false)};
  rec.onerror=e=>{$('voice').textContent='Voice stopped: '+(e.error==='not-allowed'?'microphone permission was refused.':e.error)};
- rec.onend=()=>{rec=null;$('mic').classList.remove('rec');$('mic').innerHTML='&#127908;';
-  if(heard.trim()&&N){push();const g=parseSpeech(heard);if(!g.length)hist.pop();cur='';render();
-   $('voice').innerHTML=`Heard: <b>${esc(heard.trim())}</b><br>${g.length?'Filled '+[...new Set(g)].join(', ')+'. Check every item; Undo takes it all back.':'Couldn\'t pick out clearance items. Tap them in instead.'}`}};
- try{rec.start();$('mic').classList.add('rec');$('mic').textContent='■ Stop';$('voice').textContent='Listening…'}catch(e){rec=null;$('voice').textContent='Could not start the microphone here.'}};
+ rec.onend=()=>{rec=null;$('mic').classList.remove('rec');$('mic').innerHTML='&#127908;';if(heard.trim())vApply(heard,true);else if(vSnap!==null){const o=JSON.parse(vSnap);delete o._to;Object.assign(st,o);hist.pop();vSnap=null;render()}};
+ try{rec.start();$('mic').classList.add('rec');$('mic').textContent='■ Stop';$('voice').textContent='Listening… say or play the clearance.'}catch(e){rec=null;$('voice').textContent='Could not start the microphone here.'}};
+// type / paste / keyboard-dictate box
+function vBox(show){$('vbox').hidden=!show;$('vtype').classList.toggle('on',show);if(show)setTimeout(()=>{try{$('vIn').focus()}catch(e){}},50)}
+$('vtype').onclick=()=>vBox($('vbox').hidden);
+$('vGo').onclick=()=>{const t=$('vIn').value;if(!t.trim())return;vSnap=null;vApply(t,true)};
+$('vX').onclick=()=>{$('vIn').value='';vBox(false)};
 function qFocus(){if(cur!=='R'||!N)return;if(where().done){try{$('qf').blur()}catch(e){}return}try{$('qf').focus({preventScroll:true})}catch(e){}}
 // on-screen letter keypad: small, so the waypoint list stays visible
 $('kp').innerHTML=[['dg','1234567890'],['','QWERTYUIOP'],['','ASDFGHJKL'],['','ZXCVBNM⌫']].map(([c,r])=>`<div class="kr ${c}">${[...r].map(k=>`<button class="b" data-k="${k}">${k}</button>`).join('')}</div>`).join('')
@@ -635,7 +806,7 @@ $('clear').onclick=()=>{hist.push(JSON.stringify({...st,_to:trip.to}));TICK.clea
 $('rb').addEventListener('click',e=>{if(e.target.closest('[data-rb]')){openRB();return}const r=e.target.closest('[data-go]');if(r){if(r.dataset.pick){cur=r.dataset.pick;kpHide=false;render();qFocus()}const el=$(r.dataset.go);if(el){const h=document.querySelector('.strip').offsetHeight;window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-h-10,behavior:'smooth'})}}});
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(rbPlain);$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy blocked'}setTimeout(()=>$('copy').textContent='Copy',1500)};
 // typed frequency goes in by itself: right away at 2 decimals, otherwise when you leave the box
-const setFq=()=>{const v=$('fq').value.trim();if(/^1[1-3]\d(\.\d{1,3})?$/.test(v)&&v!==st.F){push();st.F=v;bump('F',v);cur='F';render()}};
+const setFq=()=>{const v=$('fq').value.trim();if(/^1[1-3]\d(\.\d{1,3})?$/.test(v)&&v!==st.F){push();st.F=v;cur='F';render()}};
 $('fq').addEventListener('input',()=>{if(/^1[1-3]\d\.\d{2,3}$/.test($('fq').value.trim()))setFq()});$('fq').addEventListener('change',setFq);$('fq').addEventListener('keydown',e=>{if(e.key==='Enter'){setFq();$('fq').blur()}});
 $('addV').onclick=()=>{const v=$('vt').value.trim();if(v){push();st.vt=v;if(!st.V.includes(V[2]))st.V.push(V[2]);cur='T';render()}$('vt').value=''};
 const PT={H:'High',L:'Low',TEC:'Tower en route',SHD:'High, one-way',SLD:'Low, one-way',HPD:'High, one-way'};
@@ -745,6 +916,7 @@ async function cget(u){let c=null;try{c=await caches.open('ifrpad-'+DV);(await c
   tripNote();render();
   try{const r3=await cget('rank.json');RK=(await r3.json()).T;render()}catch(e){}
   try{FQ=await (await cget('freq.json')).json();render()}catch(e){}
+  try{PFR=await (await cget('pfr.json')).json();PIDX=null;render()}catch(e){}
   try{PRIV=await (await cget('priv.json')).json();tripNote();render()}catch(e){}
   if(GPS)renderNear();
  }catch(err){$('tripNote').textContent='Could not load the FAA data file. Route buttons are off; the rest of the pad works.'}

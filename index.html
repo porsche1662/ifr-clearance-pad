@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-07h: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-08a: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -312,6 +312,19 @@ let PIDX=null;
 function pIdx(){if(PIDX||!PFR||!N)return PIDX;const m=new Map(),add=(k,v)=>{let a=m.get(k);if(!a)m.set(k,a=[]);a.push(v)};
  PFR.forEach((r,ri)=>{const q=r[6].split(/\s+/).filter(x=>x&&x!=='DCT');if(!q.length)return;add('^'+r[0],[q[0],ri]);for(let i=0;i+1<q.length;i++)add(q[i],[q[i+1],ri]);add(q[q.length-1],['#'+r[1],ri])});
  PIDX=m;return m}
+// first fix out of a field with few FAA routes of its own: fixes 8-60 nm out that nearby airports' FAA routes
+// (heading the same way) and departure procedures use, weighted by how well they line up with the destination
+let FFc={k:'',v:[]};
+function firstFixFAA(){const fa=apt(trip.from),ta=apt(trip.to);if(!fa||!ta||!PFR||!N)return [];const key=trip.from+'>'+trip.to;if(FFc.k===key)return FFc.v;
+ const R=Math.PI/180,f=[fa[0],fa[1]],t=[ta[0],ta[1]],here=nm(f[0],f[1],t[0],t[1]),brg=(a,b)=>(Math.atan2((b[1]-a[1])*Math.cos(a[0]*R),b[0]-a[0])/R+360)%360,ad=(x,y)=>Math.abs(((x-y+540)%360)-180),b0=brg(f,t);
+ const best=new Map();N.P.forEach((p,i)=>{if('IAR'.includes(p[3]))return;const d=nm(p[1],p[2],f[0],f[1]);const o=best.get(p[0]);if(!o||d<o[1])best.set(p[0],[i,d])});
+ const sc=new Map(),cand=(x,w,rt)=>{const b=best.get(x);if(!b)return;const [i,dd]=b,p=N.P[i];if(dd<8||dd>60)return;if(here-nm(p[1],p[2],t[0],t[1])<dd*0.6)return;
+  const al=Math.max(Math.cos(ad(brg(f,[p[1],p[2]]),b0)*R),0),o=sc.get(x)||{s:0,c:0};o.s+=w*al*al;if(rt)o.c++;sc.set(x,o)};
+ for(const r of PFR){const o=N.A[r[0]],d=N.A[r[1]];if(!o||!d||nm(o[0],o[1],f[0],f[1])>60||nm(o[0],o[1],d[0],d[1])<60)continue;const df=ad(brg([o[0],o[1]],[d[0],d[1]]),b0);if(df>45)continue;
+  const w=Math.pow(Math.cos(df*R),4)*(r[2]==='CDR'?0.7:1);for(const x of new Set(r[6].split(/\s+/))){if(N.D[x]||N.AW[x])continue;cand(x,w,1)}}
+ const near=new Set(Object.keys(N.A).filter(k=>nm(N.A[k][0],N.A[k][1],f[0],f[1])<=50));
+ for(const s of Object.values(N.D)){if(!s.a.some(a=>near.has(a)))continue;const ids=new Set(s.b.filter(i=>i!=null));Object.values(s.t).forEach(q=>q.forEach(i=>{if(i!=null)ids.add(i)}));ids.forEach(i=>cand(N.P[i][0],0.3,0))}
+ FFc={k:key,v:[...sc]};return FFc.v}
 // ctx: the last fix/airway in the route so far, or null at the start. Your own clearances always rank above FAA routes.
 function histNext(ctx){const F=lid(trip.from),T=lid(trip.to),sc=new Map(),used=new Set(st.R.map(t=>t.v));
  const add=(n,w,faa)=>{if(used.has(n))return;const o=sc.get(n)||{s:0,n:0,f:0};o.s+=w;if(faa)o.f++;else o.n++;sc.set(n,o)};
@@ -321,9 +334,10 @@ function histNext(ctx){const F=lid(trip.from),T=lid(trip.to),sc=new Map(),used=n
  const ix=pIdx();if(ix){const fa=apt(trip.from),ta=apt(trip.to),dn=(id,p)=>{const a=p&&N.A[id];return a?nm(a[0],a[1],p[0],p[1]):1e9};
   const keys=ctx!=null?[ctx]:fa?Object.keys(N.A).filter(k=>dn(k,fa)<=30).map(k=>'^'+k):['^'+F];
   for(const key of keys)for(const [n,ri] of ix.get(key)||[]){const r=PFR[ri];if(n[0]==='#'&&n!=='#'+T)continue;
-   const w=(r[2]==='CDR'?0.5:1)*(0.3+(r[1]===T||dn(r[1],ta)<=50?1.5:0)+(r[0]===F||dn(r[0],fa)<=50?1:0)+(r[0]===F&&r[1]===T?2:0));add(n,w,1)}}
+   const w=(r[2]==='CDR'?0.5:1)*(0.3+(r[1]===T||dn(r[1],ta)<=50?1.5:0)+(r[0]===F||dn(r[0],fa)<=50?1:0)+(r[0]===F&&r[1]===T?2:0));add(n,w,1)}
+  if(ctx==null)firstFixFAA().forEach(([n,o])=>{if(used.has(n))return;const q=sc.get(n)||{s:0,n:0,f:0,d:0};q.s+=o.s;q.f+=o.c;q.d=1;sc.set(n,q)})}
  return [...sc].sort((a,b)=>(b[1].n>0)-(a[1].n>0)||b[1].s-a[1].s)}
-const hLbl=o=>o.n?`cleared ${o.n}× before`:`${o.f} FAA route${o.f>1?'s':''}`;
+const hLbl=o=>o.n?`cleared ${o.n}× before`:o.f?`${o.f} FAA route${o.f>1?'s':''}${o.d?' from nearby fields':''}`:'nearby departure procedure';
 const hSrc=o=>o?(o.n?' · from your past clearances':' · from FAA low-altitude routes'):'';
 function routePads(){const s0=qk;if(/^[VTJQ]\d/.test(qf))qk='awy';try{return routePads0()}finally{qk=s0}}
 function routePads0(){

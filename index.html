@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-07g: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-07h: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -201,7 +201,7 @@ table{width:100%;border-collapse:collapse;font-size:15px;margin-top:8px}td{paddi
 <p class="note">JESTR is turboprop-only and STOOP is jet-only. KPCW has special takeoff minimums / departure procedures: brief them.</p>
 </details>
 <div class="kp" id="kp" aria-label="Letter keypad"></div>
-<p class="foot" id="foot">Airways, fixes, MEAs, STARs and SIDs from the FAA NASR 28-day data, cycle 24 Dec 2026 (next cycle 21 Jan 2027). Private airfields from OurAirports. Not for navigation. ATC's words win — read back what you heard.</p>
+<p class="foot" id="foot">Airways, fixes, MEAs, STARs and SIDs from the FAA NASR 28-day data, cycle 24 Dec 2026 (next cycle 21 Jan 2027). Next-fix suggestions also learn from 21,811 FAA low-altitude routes (TEC, low preferred and coded departure routes without jet or Q routes, fly.faa.gov, Dec 2026). Private airfields from OurAirports. Not for navigation. ATC's words win — read back what you heard.</p>
 </div>
 
 <script>
@@ -299,6 +299,32 @@ function filedPath(){const k=trip.filed.join(' ')+'|'+trip.from+'|'+trip.to;if(F
  FPc={k,v};return v}
 function xtPath(la,lo,v){let m=1e9;for(let i=1;i<v.length;i++){const [a1,o1]=v[i-1],[a2,o2]=v[i],c=Math.cos(la*Math.PI/180);
  const bx=(a2-a1)*60,by=(o2-o1)*60*c,px=(la-a1)*60,py=(lo-o1)*60*c,L2=bx*bx+by*by;let t=L2?(px*bx+py*by)/L2:0;t=Math.max(0,Math.min(1,t));m=Math.min(m,Math.hypot(px-t*bx,py-t*by))}return m}
+// every clearance ATC has given you (finished clearances, kept up to 300): what came next after a point or airway
+const routeSeq=(R,to)=>R.filter(t=>t.k!=='txt').map(t=>t.k==='dst'?'#'+lid(to||''):t.v);
+let HC={k:'',v:[]};
+function histRoutes(){const H=ls.get('ifrpad-rhist',[]),L=ls.get('ifrpad-saved',[]),k=H.length+':'+(H[0]||{}).t+':'+L.length+':'+(L[0]||{}).t;if(HC.k===k)return HC.v;
+ const seen=new Set(),v=[];
+ H.forEach(x=>{seen.add(x.t);v.push({from:lid(x.from||''),to:lid(x.to||''),seq:x.seq||[]})});
+ L.forEach(x=>{if(seen.has(x.t))return;let s;try{s=JSON.parse(x.st)}catch(e){return}v.push({from:lid(x.from||''),to:lid(x.to||''),seq:routeSeq(s.R||[],x.to)})});
+ HC={k,v};return v}
+// FAA low-altitude routes (TEC, low preferred, coded departure routes without jet/Q routes): what follows what
+let PIDX=null;
+function pIdx(){if(PIDX||!PFR||!N)return PIDX;const m=new Map(),add=(k,v)=>{let a=m.get(k);if(!a)m.set(k,a=[]);a.push(v)};
+ PFR.forEach((r,ri)=>{const q=r[6].split(/\s+/).filter(x=>x&&x!=='DCT');if(!q.length)return;add('^'+r[0],[q[0],ri]);for(let i=0;i+1<q.length;i++)add(q[i],[q[i+1],ri]);add(q[q.length-1],['#'+r[1],ri])});
+ PIDX=m;return m}
+// ctx: the last fix/airway in the route so far, or null at the start. Your own clearances always rank above FAA routes.
+function histNext(ctx){const F=lid(trip.from),T=lid(trip.to),sc=new Map(),used=new Set(st.R.map(t=>t.v));
+ const add=(n,w,faa)=>{if(used.has(n))return;const o=sc.get(n)||{s:0,n:0,f:0};o.s+=w;if(faa)o.f++;else o.n++;sc.set(n,o)};
+ for(const r of histRoutes()){const w=1+(r.from===F?2:0)+(r.to===T?3:0);
+  if(ctx==null){if(r.from===F&&r.seq.length)add(r.seq[0],w);continue}
+  r.seq.forEach((x,i)=>{if(x===ctx&&i+1<r.seq.length)add(r.seq[i+1],w)})}
+ const ix=pIdx();if(ix){const fa=apt(trip.from),ta=apt(trip.to),dn=(id,p)=>{const a=p&&N.A[id];return a?nm(a[0],a[1],p[0],p[1]):1e9};
+  const keys=ctx!=null?[ctx]:fa?Object.keys(N.A).filter(k=>dn(k,fa)<=30).map(k=>'^'+k):['^'+F];
+  for(const key of keys)for(const [n,ri] of ix.get(key)||[]){const r=PFR[ri];if(n[0]==='#'&&n!=='#'+T)continue;
+   const w=(r[2]==='CDR'?0.5:1)*(0.3+(r[1]===T||dn(r[1],ta)<=50?1.5:0)+(r[0]===F||dn(r[0],fa)<=50?1:0)+(r[0]===F&&r[1]===T?2:0));add(n,w,1)}}
+ return [...sc].sort((a,b)=>(b[1].n>0)-(a[1].n>0)||b[1].s-a[1].s)}
+const hLbl=o=>o.n?`cleared ${o.n}× before`:`${o.f} FAA route${o.f>1?'s':''}`;
+const hSrc=o=>o?(o.n?' · from your past clearances':' · from FAA low-altitude routes'):'';
 function routePads(){const s0=qk;if(/^[VTJQ]\d/.test(qf))qk='awy';try{return routePads0()}finally{qk=s0}}
 function routePads0(){
  const {pos,pend,done,dest}=where();BP=pos;let h='';
@@ -319,7 +345,7 @@ function routePads0(){
   const sn=new Map();destStars().forEach(([n,s])=>Object.entries(s.t).forEach(([tn,pts])=>{const id=N.P[pts[0]]?.[0];if(id)sn.set(id,n)}));
   const pfrW=new Set();pfrList().filter(([dd,r])=>r[0]===lid(trip.from)).forEach(([dd,r])=>r[6].split(/\s+/).forEach(x=>pfrW.add(x)));
   const btnOf=x=>{const p=N.P[x.pi],mea=m[x.si]||0;return fixBtn(x.pi,`${Math.round(x.run)} nm${mea?' · MEA '+mea:''}${sn.has(p[0])?' · '+sn.get(p[0]):''}`,sn.has(p[0])?'st':'')};
-  if(qf){const mm=[];dirs.forEach(d=>d.pts.forEach(x=>{if(qm(N.P[x.pi][0]))mm.push(x)}));mm.sort((a,b)=>a.run-b.run);
+  if(qf){const mm=[],HAm=new Map(histNext(pend.aw)),hs=x=>(HAm.get(N.P[x.pi][0])||{s:0}).s;dirs.forEach(d=>d.pts.forEach(x=>{if(qm(N.P[x.pi][0]))mm.push(x)}));mm.sort((a,b)=>hs(b)-hs(a)||a.run-b.run);
    return h+`<div class="grp">On ${esc(pend.aw)}, starting with ${esc(qf)}</div><div class="pad lik">${mm.slice(0,24).map(btnOf).join('')||'<span class="sub">No point on '+esc(pend.aw)+' starts with '+esc(qf)+'.</span>'}</div>`}
   const e0=N.P[seq[e]],ex0=(dest[0]-e0[1])*60,ey0=(dest[1]-e0[2])*60*Math.cos((dest[0]+e0[1])*Math.PI/360),eL=Math.hypot(ex0,ey0)||1;
   const exCor=pi=>{const p=N.P[pi],x=(p[1]-e0[1])*60,y=(p[2]-e0[2])*60*Math.cos((p[1]+e0[1])*Math.PI/360);return Math.abs(x*ey0-y*ex0)/eL<=20};
@@ -327,7 +353,10 @@ function routePads0(){
    if(isFiled(id)||pfrW.has(id)||sn.has(id)||(onAw[x.pi]||[]).length>1||N.P[x.pi][3]==='N'||k===d.pts.length-1)good.push([x,di])}));
   const rank=([x,di])=>{const id=N.P[x.pi][0];return (isFiled(id)?0:pfrW.has(id)?1:sn.has(id)?2:N.P[x.pi][3]==='N'?3:4)+di*2.5+(x.dd>startD?1.5:0)};
   const top=good.sort((a,b)=>rank(a)-rank(b)||a[0].run-b[0].run).slice(0,6).map(g=>g[0]).sort((a,b)=>a.run-b.run);
-  h+=`<div class="grp">Exit fix on ${esc(pend.aw)}</div><p class="sub" style="margin:0">Type the first letter of the exit fix.</p>`;
+  const HA=histNext(pend.aw),ptsAll=dirs.flatMap(d=>d.pts);let fx=null,fo=null;
+  for(const [n,o] of HA){const x=ptsAll.find(y=>N.P[y.pi][0]===n);if(x&&(o.n||x.dd<startD)){fx=x;fo=o;break}}
+  if(!fx&&good.length)fx=good[0][0];
+  h+=fx?`<div class="grp">Most likely exit off ${esc(pend.aw)}${hSrc(fo)}</div><div class="pad lik">${btnOf(fx).replace('</small>',(fo?' · '+hLbl(fo):'')+'</small>')}</div><p class="sub" style="margin:6px 0 0">Or type the first letter of the exit fix.</p>`:`<div class="grp">Exit fix on ${esc(pend.aw)}</div><p class="sub" style="margin:0">Type the first letter of the exit fix.</p>`;
   const tot=dirs.reduce((t,d)=>t+d.pts.length,0);
   h+=`<details class="more"${moreOpen?' open':''}><summary>More: all ${tot} points on ${esc(pend.aw)}</summary>${dirs.map(d=>`<div class="grp" style="margin-top:8px">Toward ${esc(d.end)}</div><div class="pad">${d.pts.map(btnOf).join('')}</div>`).join('')}</details>`;
   return h;
@@ -417,17 +446,26 @@ function routePads0(){
  const topK=likely.filter(k=>k&&items.has(k)&&kOk(k)).slice(0,6);
  if(qk)[...items.entries()].filter(([k])=>kOk(k)&&!topK.includes(k)).sort((a,b)=>a[1].d-b[1].d).forEach(([k])=>{if(topK.length<6)topK.push(k)});
  const top=topK.map(k=>items.get(k)).sort((a,b)=>a.d-b.d);
+ // first option: what ATC cleared you to next last time from here; else the best of filed route, FAA preferred, arrival, ranker
+ const lastV=[...st.R].reverse().find(t=>t.k!=='txt'),HN=histNext(lastV?lastV.v:null),HS=new Map(HN);let firstH='',fromH=null;
+ let nTry=0;for(const [n,o] of HN){if(++nTry>25)break;if(n[0]==='#'){if(n==='#'+lid(trip.to)&&qk!=='awy'){firstH=`<button class="b st" data-a="dst" data-v="${esc(trip.to)}">${esc(trip.to)}<small>destination · ${hLbl(o)}</small></button>`;fromH=o;break}continue}
+  if(!o.n&&N.S[n]&&!destStars().some(([x])=>x===n))continue;
+  if(!o.n&&N.D[n]&&(st.R.length||!N.D[n].a.includes(lid(trip.from))))continue;
+  const k=resolveTok(n,hLbl(o));if(!(k&&k[0]!=='t'&&items.has(k)&&kOk(k)))continue;
+  if(!o.n&&k[0]==='f'){const pi=+k.slice(1),p=N.P[pi];if(toD(p[1],p[2])>=here-2||dpt(pi)>150)continue}
+  firstH=items.get(k).html();fromH=o;break}
+ if(!firstH){const k=likely.find(k=>k&&k[0]!=='~'&&items.has(k)&&kOk(k))||topK[0];if(k&&items.has(k))firstH=items.get(k).html()}
  if(qf){
   const FL=(USE[trip.from]||{}).R||{},C=new Map(),qm0=n=>n.startsWith(qf),loop=lid(trip.from)===lid(trip.to);
   const addC=(name,key,html)=>{const o=C.get(name);if(!o||key<o.key)C.set(name,{key,html})};
   if(qk!=='awy')N.P.forEach((p,i)=>{if((p[3]==='I'&&here>80)||i===pos.pi||usedPi.has(i)||!qm(p[0]))return;const d=dpt(i),n=p[0];
    const near=d<200&&(loop||toD(p[1],p[2])<here+25),always=(isFiled(n)||FL[n]||conn.has(i))&&d<400;if(!near&&!always)return;
-   let k=d+Math.min(pathXt(i),xtOf(i))*1.5;if(isFiled(n))k-=1000;else if(FL[n])k-=500;else if(conn.has(i))k-=200;if(!qm0(n))k+=150;
-   const tg=[];if(p[3]==='N')tg.push('VOR');if(isFiled(n))tg.push('flight plan');else if(FL[n])tg.push('flown before');if(conn.has(i)&&!isFiled(n))tg.push('on airway');if(af.has(i))tg.push(af.get(i));
+   let k=d+Math.min(pathXt(i),xtOf(i))*1.5;if(isFiled(n))k-=1000;else if(FL[n])k-=500;else if(conn.has(i))k-=200;if(!qm0(n))k+=150;const hb=HS.get(n);if(hb)k-=(hb.n?3000:300)+hb.s*20;
+   const tg=[];if(hb)tg.push(hLbl(hb));if(p[3]==='N')tg.push('VOR');if(isFiled(n))tg.push('flight plan');else if(FL[n])tg.push('flown before');if(conn.has(i)&&!isFiled(n))tg.push('on airway');if(af.has(i))tg.push(af.get(i));
    addC(n,k,fixBtn(i,Math.round(d)+' nm'+(tg.length?' · '+tg.join(' · '):''),af.has(i)?'st':''))});
   if(qk!=='fix'){Object.keys(N.AW).filter(a=>a.startsWith(qf)).forEach(a=>{const e=entryIdx(a,pos),ep=N.AW[a][e],d=ep===pos.pi?0:dpt(ep);
     if(d>150||(d>0&&toD(N.P[ep][1],N.P[ep][2])>=here+10))return;
-    addC(a,(isFiled(a)?-1000:0)+d+(d?Math.min(pathXt(ep),xtOf(ep)):0),tagBtn('awy',a,`${Math.round(d)} nm · ${lowAw(a)?'victor/T airway':'jet/Q route'}${d?' · join at '+N.P[ep][0]:''}${isFiled(a)?' · flight plan':''}`,'aw',`data-e="${e}"`))});
+    addC(a,(HS.has(a)?-(HS.get(a).n?3000:300)-HS.get(a).s*20:0)+(isFiled(a)?-1000:0)+d+(d?Math.min(pathXt(ep),xtOf(ep)):0),tagBtn('awy',a,`${Math.round(d)} nm · ${lowAw(a)?'victor/T airway':'jet/Q route'}${d?' · join at '+N.P[ep][0]:''}${isFiled(a)?' · flight plan':''}`,'aw',`data-e="${e}"`))});
    destStars().filter(([n])=>n.startsWith(qf)).forEach(([n])=>addC(n,isFiled(n)?-1000:40,tagBtn('star',n,'arrival','st')));
    sids.filter(n=>n.startsWith(qf)).forEach(n=>addC(n,-50,tagBtn('sid',n,'departure procedure','st')))}
   if(qk!=='awy'&&qf.length>=2)for(const k in N.A){const lb=aptLbl(k);if(!(lb.startsWith(qf)||k.startsWith(qf))||k===lid(trip.to)||k===lid(trip.from))continue;const a=N.A[k],d=nm(a[0],a[1],pos.la,pos.lo);if(d>200||(!loop&&toD(a[0],a[1])>=here+25))continue;
@@ -440,6 +478,7 @@ function routePads0(){
    for(const [i,d] of any){if(sn.has(N.P[i][0]))continue;sn.add(N.P[i][0]);out.push(fixBtn(i,Math.round(d)+' nm'));if(out.length>=8)break}
    h+=`<div class="grp">Nothing nearby starts with ${esc(qf)}. Nearest anywhere:</div><div class="pad lik">${out.join('')||'<span class="sub">No match in the data.</span>'}</div>`}
   return h}
+ if(firstH)h+=`<div class="grp">Most likely next${hSrc(fromH)}</div><div class="pad lik">${firstH}</div>`;
  if(sids.length&&qk!=='fix')h+=`<div class="grp">Departure procedures (SIDs) at ${esc(trip.from)}</div><div class="pad lik">${sids.map(n=>tagBtn('sid',n,'departure procedure','st')).join('')}</div>`;
  const lastT=st.R[st.R.length-1],NX={'radar vectors':['direct','then as filed'],'fly runway heading':['radar vectors','direct'],'fly heading ___':['radar vectors','direct']},nx=lastT&&lastT.k==='txt'&&NX[lastT.v.toLowerCase()];
  if(nx)h+=`<div class="grp">Usually next</div><div class="pad lik">${nx.map(p=>`<button class="b" data-a="txt" data-v="${p}">${p}</button>`).join('')}</div>`;
@@ -493,7 +532,7 @@ function render(){
  ls.set('ifrpad-cur',{v:SAVEV,st,cur});vcTick();paintCats();
 }
 function openRB(){const ch=ROWS.some(r=>/class="chg"/.test(r[1]));$('rbmBody').innerHTML=`<p class="hint">Tap each line as you read it back.${ch?' Amber = not in your filed route.':''}</p>`+ROWS.map(([L,v,ph])=>`<div class="ln${TICK.has(L)?' tk':''}" data-tick="${L}"><b>${TICK.has(L)?'✓':L}</b><span>${v||ph}</span></div>`).join('');$('rbm').classList.add('on');try{document.activeElement.blur()}catch(e){}}
-function saveClr(){if(!rbPlain)return;const L=ls.get('ifrpad-saved',[]);if(L[0]&&L[0].txt===rbPlain)return;L.unshift({t:Date.now(),from:trip.from,to:trip.to,filed:trip.filed,st:JSON.stringify(st),txt:rbPlain});ls.set('ifrpad-saved',L.slice(0,20));renderSaved()}
+function saveClr(){if(!rbPlain)return;const L=ls.get('ifrpad-saved',[]);if(L[0]&&L[0].txt===rbPlain)return;L.unshift({t:Date.now(),from:trip.from,to:trip.to,filed:trip.filed,st:JSON.stringify(st),txt:rbPlain});ls.set('ifrpad-saved',L.slice(0,20));const H=ls.get('ifrpad-rhist',[]);H.unshift({t:L[0].t,from:trip.from,to:trip.to,seq:routeSeq(st.R,trip.to)});ls.set('ifrpad-rhist',H.slice(0,300));renderSaved()}
 function renderSaved(){const L=ls.get('ifrpad-saved',[]);$('savedList').innerHTML=L.length?L.map((x,i)=>`<button class="b" data-load="${i}" style="display:block;width:100%;text-align:left;margin-top:6px">${esc(x.from)} → ${esc(x.to)}<small>${esc(new Date(x.t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))} · ${esc(x.txt)}</small></button>`).join(''):'<p class="sub">Finished clearances are saved here automatically. Tap one to load it.</p>'}
 function goSec(id){const el=$(id);if(!el)return;const h=document.querySelector('.strip').offsetHeight;window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-h-10,behavior:'smooth'})}
 function loadFiled(){const skip=[trip.from,trip.to,lid(trip.from),lid(trip.to),'DCT'];
@@ -745,6 +784,7 @@ async function cget(u){let c=null;try{c=await caches.open('ifrpad-'+DV);(await c
   tripNote();render();
   try{const r3=await cget('rank.json');RK=(await r3.json()).T;render()}catch(e){}
   try{FQ=await (await cget('freq.json')).json();render()}catch(e){}
+  try{PFR=await (await cget('pfr.json')).json();PIDX=null;render()}catch(e){}
   try{PRIV=await (await cget('priv.json')).json();tripNote();render()}catch(e){}
   if(GPS)renderNear();
  }catch(err){$('tripNote').textContent='Could not load the FAA data file. Route buttons are off; the rest of the pad works.'}

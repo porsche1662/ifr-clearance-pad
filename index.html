@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-08a: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-08b: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -328,9 +328,6 @@ function firstFixFAA(){const fa=apt(trip.from),ta=apt(trip.to);if(!fa||!ta||!PFR
 // ctx: the last fix/airway in the route so far, or null at the start. Your own clearances always rank above FAA routes.
 function histNext(ctx){const F=lid(trip.from),T=lid(trip.to),sc=new Map(),used=new Set(st.R.map(t=>t.v));
  const add=(n,w,faa)=>{if(used.has(n))return;const o=sc.get(n)||{s:0,n:0,f:0};o.s+=w;if(faa)o.f++;else o.n++;sc.set(n,o)};
- for(const r of histRoutes()){const w=1+(r.from===F?2:0)+(r.to===T?3:0);
-  if(ctx==null){if(r.from===F&&r.seq.length)add(r.seq[0],w);continue}
-  r.seq.forEach((x,i)=>{if(x===ctx&&i+1<r.seq.length)add(r.seq[i+1],w)})}
  const ix=pIdx();if(ix){const fa=apt(trip.from),ta=apt(trip.to),dn=(id,p)=>{const a=p&&N.A[id];return a?nm(a[0],a[1],p[0],p[1]):1e9};
   const keys=ctx!=null?[ctx]:fa?Object.keys(N.A).filter(k=>dn(k,fa)<=30).map(k=>'^'+k):['^'+F];
   for(const key of keys)for(const [n,ri] of ix.get(key)||[]){const r=PFR[ri];if(n[0]==='#'&&n!=='#'+T)continue;
@@ -474,8 +471,8 @@ function routePads0(){
   const addC=(name,key,html)=>{const o=C.get(name);if(!o||key<o.key)C.set(name,{key,html})};
   if(qk!=='awy')N.P.forEach((p,i)=>{if((p[3]==='I'&&here>80)||i===pos.pi||usedPi.has(i)||!qm(p[0]))return;const d=dpt(i),n=p[0];
    const near=d<200&&(loop||toD(p[1],p[2])<here+25),always=(isFiled(n)||FL[n]||conn.has(i))&&d<400;if(!near&&!always)return;
-   let k=d+Math.min(pathXt(i),xtOf(i))*1.5;if(isFiled(n))k-=1000;else if(FL[n])k-=500;else if(conn.has(i))k-=200;if(!qm0(n))k+=150;const hb=HS.get(n);if(hb)k-=(hb.n?3000:300)+hb.s*20;
-   const tg=[];if(hb)tg.push(hLbl(hb));if(p[3]==='N')tg.push('VOR');if(isFiled(n))tg.push('flight plan');else if(FL[n])tg.push('flown before');if(conn.has(i)&&!isFiled(n))tg.push('on airway');if(af.has(i))tg.push(af.get(i));
+   let k=d+Math.min(pathXt(i),xtOf(i))*1.5;if(isFiled(n))k-=1000;else if(conn.has(i))k-=200;if(!qm0(n))k+=150;const hb=HS.get(n);if(hb)k-=(hb.n?3000:300)+hb.s*20;
+   const tg=[];if(hb)tg.push(hLbl(hb));if(p[3]==='N')tg.push('VOR');if(isFiled(n))tg.push('flight plan');if(conn.has(i)&&!isFiled(n))tg.push('on airway');if(af.has(i))tg.push(af.get(i));
    addC(n,k,fixBtn(i,Math.round(d)+' nm'+(tg.length?' · '+tg.join(' · '):''),af.has(i)?'st':''))});
   if(qk!=='fix'){Object.keys(N.AW).filter(a=>a.startsWith(qf)).forEach(a=>{const e=entryIdx(a,pos),ep=N.AW[a][e],d=ep===pos.pi?0:dpt(ep);
     if(d>150||(d>0&&toD(N.P[ep][1],N.P[ep][2])>=here+10))return;

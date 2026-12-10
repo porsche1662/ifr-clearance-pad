@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
-<!-- standalone build 2026-12-08g: runs without Claude; saved clearances stay on this device (localStorage) -->
+<!-- standalone build 2026-12-10a: runs without Claude; saved clearances stay on this device (localStorage) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -145,14 +145,14 @@ input,textarea{font:16px Barlow,sans-serif;width:100%;padding:10px;border-radius
 <section><h2><b>✈</b>Trip <span>any two US airports</span></h2>
 <div class="row"><input id="tail" placeholder="Your tail number, e.g. N12345" aria-label="Tail number" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="7" style="max-width:240px"></div>
 <div class="row"><input id="from" placeholder="From, e.g. KPCW" autocapitalize="characters" maxlength="4"><input id="to" placeholder="To, e.g. KBCT" autocapitalize="characters" maxlength="4"><button class="b" id="go">Load</button></div>
-<div class="pad" id="nearPad" style="margin-top:8px"></div>
+<div class="pad" id="nearPad" style="margin-top:8px" hidden></div>
 <div hidden>
 <textarea id="filed" rows="2" style="margin-top:8px" placeholder="Optional: paste your filed route (ForeFlight / Garmin text is fine). Matching buttons get a green ring."></textarea>
 <div class="acts"><button class="b" id="pasteRoute">Paste route from clipboard</button></div>
 <div id="pfr"></div></div><p class="note" id="tripNote">Loading FAA data…</p></section>
 
 <section id="sC"><h2><b>C</b>Clearance limit</h2><div class="pad" id="padC"></div>
-<div class="row"><input id="clim" placeholder="Other clearance limit (fix or airport)" autocapitalize="characters" autocomplete="off" spellcheck="false"></div><div class="pad" id="climS" style="margin-top:8px"></div></section>
+<div hidden><input id="clim"><div id="climS"></div></div></section>
 
 <section id="sR"><h2><b>R</b>Route <span>only what can come next is shown</span></h2>
 <p class="here" id="here"></p>
@@ -370,9 +370,8 @@ function routePads0(){
   const HA=histNext(pend.aw),ptsAll=dirs.flatMap(d=>d.pts);let fx=null,fo=null;
   for(const [n,o] of HA){const x=ptsAll.find(y=>N.P[y.pi][0]===n);if(x&&(o.n||x.dd<startD)){fx=x;fo=o;break}}
   if(!fx&&good.length)fx=good[0][0];
-  h+=fx?`<div class="grp">Most likely exit off ${esc(pend.aw)}${hSrc(fo)}</div><div class="pad lik">${btnOf(fx).replace('</small>',(fo?' · '+hLbl(fo):'')+'</small>')}</div><p class="sub" style="margin:6px 0 0">Or type the first letter of the exit fix.</p>`:`<div class="grp">Exit fix on ${esc(pend.aw)}</div><p class="sub" style="margin:0">Type the first letter of the exit fix.</p>`;
+  h+=`<div class="grp">Exit fix on ${esc(pend.aw)}</div><p class="sub" style="margin:0">Type the first letter of the exit fix.</p>`;
   const tot=dirs.reduce((t,d)=>t+d.pts.length,0);
-  h+=`<details class="more"${moreOpen?' open':''}><summary>More: all ${tot} points on ${esc(pend.aw)}</summary>${dirs.map(d=>`<div class="grp" style="margin-top:8px">Toward ${esc(d.end)}</div><div class="pad">${d.pts.map(btnOf).join('')}</div>`).join('')}</details>`;
   return h;
  }
  if(pend&&pend.k==='sid'){
@@ -490,21 +489,13 @@ function routePads0(){
   if(trip.to&&(trip.to.startsWith(qf)||lid(trip.to).startsWith(qf)))addC(trip.to,Math.min(here,25),`<button class="b st" data-a="dst" data-v="${esc(trip.to)}">${esc(trip.to)}<small>destination · ${Math.round(here)} nm</small></button>`);
   const all=[...C.values()].sort((a,b)=>a.key-b.key);
   if(all.length){h+=`<div class="grp">Starting with ${esc(qf)}, best first</div><div class="pad lik">${all.slice(0,8).map(x=>x.html).join('')}</div>`;
-   if(all.length>8)h+=`<div class="pad" style="margin-top:8px">${all.slice(8,40).map(x=>x.html).join('')}</div>`}
+}
   else{const any=[];N.P.forEach((p,i)=>{if(p[3]!=='I'&&qm(p[0]))any.push([i,dpt(i)])});any.sort((a,b)=>a[1]-b[1]);const sn=new Set(),out=[];
    for(const [i,d] of any){if(sn.has(N.P[i][0]))continue;sn.add(N.P[i][0]);out.push(fixBtn(i,Math.round(d)+' nm'));if(out.length>=8)break}
    h+=`<div class="grp">Nothing nearby starts with ${esc(qf)}. Nearest anywhere:</div><div class="pad lik">${out.join('')||'<span class="sub">No match in the data.</span>'}</div>`}
   return h}
- if(firstH)h+=`<div class="grp">Most likely next</div><div class="pad lik lik4">${firstH}</div>`;
- if(sids.length&&qk!=='fix')h+=`<div class="grp">Departure procedures (SIDs) at ${esc(trip.from)}</div><div class="pad lik">${sids.map(n=>tagBtn('sid',n,'departure procedure','st')).join('')}</div>`;
  const lastT=st.R[st.R.length-1],NX={'radar vectors':['direct','then as filed'],'fly runway heading':['radar vectors','direct'],'fly heading ___':['radar vectors','direct']},nx=lastT&&lastT.k==='txt'&&NX[lastT.v.toLowerCase()];
- if(nx)h+=`<div class="grp">Usually next</div><div class="pad lik">${nx.map(p=>`<button class="b" data-a="txt" data-v="${p}">${p}</button>`).join('')}</div>`;
- if(qk==='awy')h+=`<div class="grp">Likely airways from ${esc(pos.id)}</div><div class="pad lik">${top.map(x=>x.html()).join('')||'<span class="sub">No airways nearby. Open More.</span>'}</div>`;
- else h+=`<p class="sub" style="margin:6px 0 0">Type the first letter of the next waypoint.</p>`;
- h+=`<details class="more"${moreOpen?' open':''}><summary>More: all ${list.length} ${qk==='fix'?'waypoints':qk==='awy'?'airways':'waypoints &amp; airways'} ahead, by distance</summary><div class="pad" style="margin-top:8px">${list.map(x=>x.html()).join('')}</div></details>`;
- h+=`<div class="grp">Phrases</div><div class="pad">${PH.map(p=>tagBtn('txt',p,'')).join('')}</div>`;
- const ds=destStars();
- if(ds.length)h+=`<div class="grp">All ${esc(trip.to)} arrivals</div><div class="pad">${ds.map(([n,s])=>tagBtn('star',n,s.r?'RNAV':'','st')).join('')}</div>`;
+ h+=`<p class="sub" style="margin:6px 0 0">Type the first letter of the next ${qk==='awy'?'airway':'waypoint'}.</p>`;
  return h;
 }
 const btn=(t,act,sel,sub)=>`<button class="b${sel?' on':''}" data-a="${act}" data-v="${esc(t)}">${esc(t)}${sub?`<small>${esc(sub)}</small>`:''}</button>`;
@@ -514,7 +505,7 @@ function render(){
  $('fqBox').hidden=![trip.from,trip.to].some(x=>x==='KPCW'||x==='KBCT');
  $('padC').innerHTML=(trip.to?btn(trip.to,'C',st.C===trip.to,d?d[2]:''):'')+(st.C&&st.C!==trip.to?btn(st.C,'C',true,'clearance limit'):'');
  renderPfr();
- $('quick').innerHTML=`<button class="b" data-a="back"${st.R.length?'':' disabled style="opacity:.4"'}>&#9664; Back</button><button class="b" data-a="txt" data-v="direct">Direct to</button><button class="b" data-a="txt" data-v="then as filed">Then as filed</button><button class="b" data-a="txt" data-v="radar vectors">Radar vectors</button>${trip.filed.length>2&&N?'<button class="b fl" data-a="filedall">Whole filed route<small>one tap</small></button>':''}${trip.to?`<button class="b st" data-a="dst" data-v="${esc(trip.to)}">${esc(trip.to)}<small>destination</small></button>`:''}`;
+ $('quick').innerHTML=`<button class="b" data-a="back"${st.R.length?'':' disabled style="opacity:.4"'}>&#9664; Back</button><button class="b" data-a="txt" data-v="direct">Direct to</button><button class="b" data-a="txt" data-v="then as filed">Then as filed</button><button class="b" data-a="txt" data-v="radar vectors">Radar vectors</button>${trip.filed.length>2&&N?'<button class="b fl" data-a="filedall">Whole filed route<small>one tap</small></button>':''}`;
  $('routePads').innerHTML=N?routePads():'<p class="sub">Loading FAA airway data…</p>';
  const U=USE[trip.from]||{},usual=k=>{const o=U[k]||{};let b='',n=1;for(const [v,c] of Object.entries(o))if(c>n){n=c;b=v}return b};
  const ua=usual('A'),ux=usual('X');
@@ -528,7 +519,7 @@ function render(){
  const voidTxt=st.V.map(v=>v.startsWith('Clearance void')?(st.vt?`void if not off by ${esc(st.vt)}Z`:''):esc(v.toLowerCase())).filter(Boolean).join(', ');
  const cs=TAIL?esc(TAIL)+' ':'';
  const rows=[['C',st.C?`${cs}cleared to ${esc(st.C)}`:'',q(`${cs}cleared to …`)],
-  ['R',st.R.length?st.R.map(t=>(t.k==='txt'||t.k==='dst'||!trip.filed.length||isFiled(t.v)||isFiled(lid(t.v)))?esc(t.v):`<span class="chg">${esc(t.v)}</span>`).join(' '):'',q('route …')],
+  ['R',st.R.length?st.R.map(t=>(t.k==='txt'||t.k==='dst'||!trip.filed.length||isFiled(t.v)||isFiled(lid(t.v)))?esc(t.v):`<span class="chg">${esc(t.v)}</span>`).join(' ')+(trip.to&&!(st.R[st.R.length-1].k==='dst'||/as filed/i.test(st.R[st.R.length-1].v))?' '+esc(trip.to):''):'',q('route … '+esc(trip.to||''))],
   ['A',st.A?`climb maintain ${esc(st.A)}`+(st.X?`, expect ${esc(st.X)} one-zero minutes after`:''):'',q('altitude …')],
   ['F',st.F?`departure ${esc(st.F)}`:'',q('frequency …')],
   ['T',st.T?`squawk ${esc(st.T)}`+(voidTxt?', '+voidTxt:''):'',q('squawk …')]];
@@ -792,12 +783,12 @@ $('kp').innerHTML=[['dg','1234567890'],['','QWERTYUIOP'],['','ASDFGHJKL'],['','Z
 const keepHere=()=>{const h=document.querySelector('.strip').offsetHeight,el=$('qf');window.scrollTo({top:el.getBoundingClientRect().top+window.scrollY-h-6})};
 $('kp').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;const k=b.dataset.k;
  if(k==='hide'){kpHide=true;render();return}
- if(k==='go'){const f=(document.querySelector('#routePads .lik [data-a]')||(qf&&document.querySelector('#routePads [data-a]')));if(f)f.click();return}
+ if(k==='go'){const f=qf&&document.querySelector('#routePads [data-a]');if(f)f.click();return}
  if(k==='clr')qf='';else if(k==='⌫')qf=qf.slice(0,-1);else if(qf.length<6)qf+=k;
  $('qf').value=qf;render();keepHere()});
 $('qf').addEventListener('focus',()=>{if(kpHide||cur!=='R'){kpHide=false;cur='R';render()}});
 $('qf').addEventListener('input',()=>{qf=$('qf').value.toUpperCase().replace(/[^A-Z0-9]/g,'');render()});
-$('qf').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=(document.querySelector('#routePads .lik [data-a]')||(qf&&document.querySelector('#routePads [data-a]')));if(b)b.click()}else if(e.key==='Escape'){$('qf').value='';qf='';render()}});
+$('qf').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=qf&&document.querySelector('#routePads [data-a]');if(b)b.click()}else if(e.key==='Escape'){$('qf').value='';qf='';render()}});
 const setQk=v=>{qk=qk===v?'':v;$('qkF').classList.toggle('on',qk==='fix');$('qkA').classList.toggle('on',qk==='awy');$('qkF').setAttribute('aria-pressed',qk==='fix');$('qkA').setAttribute('aria-pressed',qk==='awy');cur='R';render();qFocus()};
 $('qkF').onclick=()=>setQk('fix');$('qkA').onclick=()=>setQk('awy');
 $('undo').onclick=()=>{const h=hist.pop();if(h){const o=JSON.parse(h);if(o._to!==undefined){trip.to=o._to;$('to').value=o._to;ls.set('ifrpad-trip2',trip);delete o._to}Object.assign(st,o)}render();qFocus()};
